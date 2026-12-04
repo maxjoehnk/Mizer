@@ -7491,7 +7491,7 @@ dependencies = [
  "shellexpand",
  "test-case",
  "tracing",
- "tracy-client 0.17.6",
+ "tracy-client 0.19.1",
  "uuid 1.19.0",
 ]
 
@@ -12117,17 +12117,6 @@ dependencies = [
 
 [[package]]
 name = "tracy-client"
-version = "0.17.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73202d787346a5418f8222eddb5a00f29ea47caf3c7d38a8f2f69f8455fa7c7e"
-dependencies = [
- "loom",
- "once_cell",
- "tracy-client-sys 0.24.3",
-]
-
-[[package]]
-name = "tracy-client"
 version = "0.18.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a4f6fc3baeac5d86ab90c772e9e30620fc653bf1864295029921a15ef478e6a5"
@@ -12138,13 +12127,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "tracy-client-sys"
-version = "0.24.3"
+name = "tracy-client"
+version = "0.19.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69fff37da548239c3bf9e64a12193d261e8b22b660991c6fd2df057c168f435f"
+checksum = "35acccc9485dbf035f1c6d5b73125e5c31141e8e4a7b7af0cfa5004fcd186db2"
 dependencies = [
- "cc",
- "windows-targets 0.52.6",
+ "once_cell",
+ "tracy-client-sys 0.31.0",
 ]
 
 [[package]]
@@ -12155,6 +12144,16 @@ checksum = "c5f7c95348f20c1c913d72157b3c6dee6ea3e30b3d19502c5a7f6d3f160dacbf"
 dependencies = [
  "cc",
  "windows-targets 0.52.6",
+]
+
+[[package]]
+name = "tracy-client-sys"
+version = "0.31.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "971f90be8b682a04fb4df866413f0d39bf9ea64876df726e076e8e1450821872"
+dependencies = [
+ "cc",
+ "windows-targets 0.53.5",
 ]
 
 [[package]]

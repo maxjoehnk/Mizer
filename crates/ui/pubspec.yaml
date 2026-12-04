@@ -5,7 +5,7 @@ version: 1.2.0+1
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
-  flutter: 3.44.6
+  flutter: 3.50.1
 
 dependencies:
   flutter:
@@ -38,7 +38,11 @@ dependencies:
   intl: ^0.20.2
   fuzzywuzzy: ^1.1.6
   vector_math: ^2.1.4
-  toggle_switch: ^2.1.0
+  # Until upstream merges fix for flutter 3.50.0
+  toggle_switch:
+    git:
+      url: https://github.com/w-solutions/toggle_switch.git
+      ref: bf72cde
   change_case: ^2.0.1
   battery_plus: ^7.1.0
 

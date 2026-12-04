@@ -1,10 +1,10 @@
 use std::borrow::Cow;
 
 use anyhow::{anyhow, Context};
+use display_info::DisplayInfo;
 use ringbuffer::{AllocRingBuffer, RingBuffer};
-use screenshots::display_info::DisplayInfo;
-use screenshots::Screen;
 use serde::{Deserialize, Serialize};
+use xcap::Monitor;
 
 use mizer_node::*;
 use mizer_video_nodes::background_thread_decoder::*;
@@ -115,7 +115,7 @@ impl ProcessingNode for ScreenCaptureNode {
         }
 
         if let Some(state) = state.as_mut() {
-            if state.screen.display_info.id != self.screen_id {
+            if state.screen.id()? != self.screen_id {
                 if let Some(screen) = self.get_screen()? {
                     state.change_screen(screen)?;
                 }
@@ -144,11 +144,11 @@ impl ProcessingNode for ScreenCaptureNode {
 }
 
 impl ScreenCaptureNode {
-    fn get_screen(&self) -> anyhow::Result<Option<Screen>> {
-        if let Some(screen) = Screen::all()
+    fn get_screen(&self) -> anyhow::Result<Option<Monitor>> {
+        if let Some(screen) = Monitor::all()
             .context("Listing screens")?
             .into_iter()
-            .find(|screen| screen.display_info.id == self.screen_id)
+            .find(|screen| matches!(screen.id(), Ok(id) if id == self.screen_id))
         {
             Ok(Some(screen))
         } else {
@@ -158,7 +158,7 @@ impl ScreenCaptureNode {
 }
 
 pub struct ScreenCaptureState {
-    screen: Screen,
+    screen: Monitor,
     texture: BackgroundDecoderTexture,
     pipeline: TextureSourceStage,
     transfer_texture: TextureHandle,
@@ -169,7 +169,7 @@ impl ScreenCaptureState {
     fn new(
         context: &WgpuContext,
         registry: &TextureRegistry,
-        screen: Screen,
+        screen: Monitor,
     ) -> anyhow::Result<Self> {
         let mut decode_handle = BackgroundDecoderThread::spawn()?;
         let metadata = decode_handle.decode(screen.clone())?;
@@ -191,7 +191,7 @@ impl ScreenCaptureState {
         self.texture.receive_frames(&mut self.decode_handle);
     }
 
-    fn change_screen(&mut self, screen: Screen) -> anyhow::Result<()> {
+    fn change_screen(&mut self, screen: Monitor) -> anyhow::Result<()> {
         self.screen = screen.clone();
         let metadata = self.decode_handle.decode(screen)?;
         self.texture = BackgroundDecoderTexture::new(metadata);
@@ -208,13 +208,14 @@ struct CaptureArea {
     height: u32,
 }
 
+// TODO: use new video recorder functionality
 struct ScreenCaptureDecoder {
-    screen: Screen,
+    screen: Monitor,
     area: Option<CaptureArea>,
 }
 
 impl VideoDecoder for ScreenCaptureDecoder {
-    type CreateDecoder = Screen;
+    type CreateDecoder = Monitor;
     type Commands = ();
 
     fn new(args: Self::CreateDecoder) -> anyhow::Result<Self>
@@ -238,7 +239,7 @@ impl VideoDecoder for ScreenCaptureDecoder {
             //     .capture_area(area.x, area.y, area.width, area.height)?
             anyhow::bail!("Capture area not implemented")
         } else {
-            self.screen.capture()?
+            self.screen.capture_image()?
         };
         let data = image.into_flat_samples().samples;
 
@@ -247,8 +248,8 @@ impl VideoDecoder for ScreenCaptureDecoder {
 
     fn metadata(&self) -> anyhow::Result<VideoMetadata> {
         Ok(VideoMetadata {
-            width: self.screen.display_info.width,
-            height: self.screen.display_info.height,
+            width: self.screen.width()?,
+            height: self.screen.height()?,
             fps: 60.,
             frames: 0,
         })

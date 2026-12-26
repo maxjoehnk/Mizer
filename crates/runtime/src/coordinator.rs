@@ -338,6 +338,9 @@ impl Runtime for CoordinatorRuntime {
             tracing::error!("Could not send clock snapshot {:?}", err);
         }
         self.clock_snapshot.set(snapshot);
+        if let Some(issues) = self.injector.get_mut::<IssuesStorage>() {
+            issues.clear();
+        }
         {
             let mut context = CoordinatorRuntimeContext {
                 injector: &mut self.injector,

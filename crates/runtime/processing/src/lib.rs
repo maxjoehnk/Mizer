@@ -5,6 +5,7 @@ pub use mizer_debug_ui::{DebugUi, DebugUiDrawHandle, DebugUiPane, NodeStateAcces
 pub use mizer_injector::{Inject, Injector};
 use mizer_issues::RuntimeIssue;
 
+/// Priorities define execution order. Higher => later execution
 #[derive(Default, Debug, Clone, Copy)]
 pub struct ProcessorPriorities {
     pub pre_process: i32,

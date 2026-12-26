@@ -100,7 +100,7 @@ class _IssuesTooltipState extends State<_IssuesTooltip> {
     return ListView(
         shrinkWrap: true,
         children: issues
-            .groupListsBy((issue) => issue.nodePath)
+            .groupListsBy((issue) => issue.hasNodePath() ? issue.nodePath : "Global")
             .mapToList((path, issues) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Container(
                     color: Grey700,

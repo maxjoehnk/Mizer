@@ -69,7 +69,7 @@ impl ICommandExecutor for CommandExecutorApi {
                 history.add_entry(cmd, key);
 
                 Ok(result)
-            })?;
+            }, false)?;
         let result = result?;
         let result = result.downcast::<T::Result>().unwrap();
 
@@ -88,7 +88,7 @@ impl ICommandExecutor for CommandExecutorApi {
         let query = query.into();
         let result = if requires_main_loop {
             self.executor
-                .run_in_main_loop(move |_, injector| query.query(injector))?
+                .run_in_main_loop(move |_, injector| query.query(injector), true)?
         } else {
             query.query(self.api_injector.read().as_ref().unwrap())
         };
@@ -109,7 +109,7 @@ impl ICommandExecutor for CommandExecutorApi {
             let injector1: &mut Injector = unsafe { std::mem::transmute_copy(&injector) };
             let history = injector1.get_mut::<CommandHistory>().unwrap();
             history.undo(executor, injector)
-        })??;
+        }, false)??;
 
         Ok(())
     }
@@ -119,7 +119,7 @@ impl ICommandExecutor for CommandExecutorApi {
             let injector1: &mut Injector = unsafe { std::mem::transmute_copy(&injector) };
             let history = injector1.get_mut::<CommandHistory>().unwrap();
             history.redo(executor, injector)
-        })??;
+        }, false)??;
 
         Ok(())
     }
@@ -133,7 +133,7 @@ impl ICommandExecutor for CommandExecutorApi {
                 history.add_entry(cmd, key);
 
                 Ok(())
-            })??;
+            }, false)??;
         }
 
         Ok(())

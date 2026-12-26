@@ -19,11 +19,26 @@ impl CommandProcessor {
 }
 
 impl Processor for CommandProcessor {
+    fn priorities(&self) -> ProcessorPriorities {
+        ProcessorPriorities {
+            post_process: 100,
+            ..Default::default()
+        }
+    }
+
     #[tracing::instrument]
     fn pre_process(&mut self, context: &mut dyn ProcessingContext) {
         let (executor, injector) = context.injector_mut().get_slice_mut::<CommandExecutor>().expect("Missing CommandExecutor in injector");
-        if let Err(err) = self.worker.process_callbacks(executor, injector) {
+        if let Err(err) = self.worker.process_commands(executor, injector) {
             tracing::error!("Error processing commands {:?}", err);
+        }
+    }
+
+    #[tracing::instrument]
+    fn post_process(&mut self, context: &mut dyn ProcessingContext) {
+        let (executor, injector) = context.injector_mut().get_slice_mut::<CommandExecutor>().expect("Missing CommandExecutor in injector");
+        if let Err(err) = self.worker.process_queries(executor, injector) {
+            tracing::error!("Error processing queries {:?}", err);
         }
     }
 }

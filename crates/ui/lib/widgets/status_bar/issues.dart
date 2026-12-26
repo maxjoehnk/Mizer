@@ -33,11 +33,12 @@ class _IssuesIndicatorState extends State<IssuesIndicator> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
-    var hasInfos = (issues?.infos ?? 0) > 0;
-    var hasWarnings = (issues?.warnings ?? 0) > 0;
-    var hasErrors = (issues?.errors ?? 0) > 0;
+    bool hasInfos = (issues?.infos ?? 0) > 0;
+    bool hasWarnings = (issues?.warnings ?? 0) > 0;
+    bool hasErrors = (issues?.errors ?? 0) > 0;
 
     return MizerTooltip(
+      maxWidth: 400,
       builder: (context) => _IssuesTooltip(),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -109,7 +110,7 @@ class _IssuesTooltipState extends State<_IssuesTooltip> {
                   ),
                   ...issues.map((issue) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                    child: Row(children: [
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Expanded(child: Text(issue.message, style: textTheme.bodyMedium), flex: 4),
                           Flexible(
                               child: Text(issue.level.toString(), style: textTheme.bodySmall?.copyWith(color: colorFromLevel(issue.level))),

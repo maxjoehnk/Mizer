@@ -22,7 +22,6 @@ use mizer_runtime::queries::{CountIssuesQuery, CountNodeIssuesQuery};
 use mizer_session::SessionState;
 use mizer_settings::{Preference, Settings, SettingsManager, UpdateSettingValue};
 use mizer_status_bus::StatusHandle;
-use mizer_ui::CountIssuesResult;
 
 #[derive(Clone)]
 pub struct Api {
@@ -336,7 +335,7 @@ impl mizer_ui::FFIApi for Api {
         }
     }
 
-    fn count_node_issues(&self, path: &str) -> CountIssuesResult {
+    fn count_node_issues(&self, path: &str) -> mizer_ui::CountIssuesResult {
         let result = self.command_executor_api.execute_query(CountNodeIssuesQuery { node: path.into() }).unwrap_or_default();
 
         mizer_ui::CountIssuesResult {

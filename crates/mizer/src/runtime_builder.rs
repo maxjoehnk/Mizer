@@ -106,7 +106,7 @@ pub fn build_runtime(
         Arc::clone(&settings_manager),
     );
 
-    let handlers = Handlers::new(api, context.api_injector.clone(), status_bus.clone());
+    let handlers = Handlers::new(api.clone(), context.api_injector.clone(), status_bus.clone());
 
     let remote_api_port = start_remote_api(handlers.clone())?;
 
@@ -115,6 +115,7 @@ pub fn build_runtime(
         flags,
         runtime: context.runtime,
         handlers,
+        api,
         media_server_api: context.api_injector.require_service(),
         session_events: MessageBus::new(),
         project_history: ProjectHistory,

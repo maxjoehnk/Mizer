@@ -168,9 +168,22 @@ impl<
     }
 }
 
+impl<'a, T1: 'static + ExtractDependenciesQuery<'a>, T2: 'static + ExtractDependenciesQuery<'a>>
+ExtractDependenciesQuery<'a> for (T1, T2)
+{
+    type Type = (T1::Type, T2::Type);
+
+    fn extract(injector: &'a impl Inject) -> Self::Type {
+        let t1 = T1::extract(injector);
+        let t2 = T2::extract(injector);
+
+        (t1, t2)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::Injector;
     use crate::{ExtractDependencies, Ref};
 
     #[test]

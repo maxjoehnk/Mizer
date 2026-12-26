@@ -36,7 +36,7 @@ fn main() -> anyhow::Result<()> {
 fn run_headless(flags: Flags, settings_manager: SettingsStore) -> anyhow::Result<()> {
     let runtime = build_tokio_runtime();
 
-    start_runtime(runtime.handle(), settings_manager, flags, None).unwrap();
+    start_runtime(runtime.handle(), settings_manager, flags, None)?;
 
     Ok(())
 }
@@ -103,7 +103,7 @@ fn start_runtime(
     runtime: &tokio::runtime::Handle,
     settings_store: SettingsStore,
     flags: Flags,
-    handler_out: Option<mpsc::Sender<Handlers<Api>>>,
+    handler_out: Option<mpsc::Sender<(Handlers<Api>, Api)>>,
 ) -> anyhow::Result<()> {
     // TODO: integrate discovery mode
     Session::discover()?;
@@ -112,7 +112,7 @@ fn start_runtime(
 
     let (mut mizer, api_handler) = build_runtime(runtime.clone(), settings_store, flags)?;
     if let Some(handler_out) = handler_out {
-        handler_out.send(mizer.handlers.clone())?;
+        handler_out.send((mizer.handlers.clone(), mizer.api.clone()))?;
     }
     mizer.run(&api_handler);
 
@@ -121,7 +121,7 @@ fn start_runtime(
 
 #[cfg(feature = "ui")]
 mod ui {
-    use std::sync::mpsc;
+    use std::sync::{mpsc, Arc};
 
     use anyhow::Context;
     use mizer::{Api, Flags, SettingsStore};
@@ -135,13 +135,13 @@ mod ui {
         keep_screen_awake(settings_manager.clone());
         let handlers = setup_runtime(tokio.handle(), settings_manager, flags)?;
 
-        let handlers = handlers.recv().context("internal api setup")?;
+        let (handlers, ffi_api) = handlers.recv().context("internal api setup")?;
 
         let runtime = TokioRuntime::new(tokio.handle());
 
         let tokio = AsyncRuntime(tokio);
 
-        mizer_ui::run(handlers, runtime, tokio)?;
+        mizer_ui::run(handlers, ffi_api, runtime, tokio)?;
 
         Ok(())
     }
@@ -150,7 +150,7 @@ mod ui {
         handle: &tokio::runtime::Handle,
         settings_store: SettingsStore,
         flags: Flags,
-    ) -> anyhow::Result<mpsc::Receiver<Handlers<Api>>> {
+    ) -> anyhow::Result<mpsc::Receiver<(Handlers<Api>, Api)>> {
         let (tx, rx) = mpsc::channel();
         let handle = handle.clone();
         std::thread::Builder::new()

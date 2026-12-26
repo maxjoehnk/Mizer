@@ -22,7 +22,7 @@ $(OUT_DIR)/%.pb.dart : $(SRC_DIR)/%.proto
 	$(COMPILER) $<
 
 ffi: generate_bindings
-	cargo build -p mizer-ui-ffi
+	cargo build -p mizer-ui-ffi --features build-ffmpeg
 	mkdir -p ../../target/debug/lib
 	cp ../../target/debug/libmizer_ui_ffi.* ../../target/debug/lib/
 

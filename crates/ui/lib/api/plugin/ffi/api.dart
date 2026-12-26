@@ -6,6 +6,7 @@ import 'package:mizer/api/plugin/ffi/connections.dart';
 import 'package:mizer/api/plugin/ffi/history.dart';
 import 'package:mizer/api/plugin/ffi/layout.dart';
 import 'package:mizer/api/plugin/ffi/nodes.dart';
+import 'package:mizer/api/plugin/ffi/queries.dart';
 import 'package:mizer/api/plugin/ffi/sequencer.dart';
 import 'package:mizer/api/plugin/ffi/status.dart';
 import 'package:mizer/api/plugin/ffi/timecode.dart';
@@ -100,6 +101,12 @@ extension FFIBindingsExt on FFIBindings {
     var pointer = ffi.Pointer<TimecodeApi>.fromAddress(pointerAddress);
 
     return TimecodePointer(this, pointer);
+  }
+
+  QueriesPointer openQueriesPointer(int pointerAddress) {
+    var pointer = ffi.Pointer<FFIApiHandle>.fromAddress(pointerAddress);
+
+    return QueriesPointer(this, pointer);
   }
 }
 

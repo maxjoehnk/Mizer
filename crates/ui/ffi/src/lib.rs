@@ -8,6 +8,7 @@ pub use apis::sequencer::Sequencer;
 pub use apis::status::StatusApi;
 pub use apis::timecode::TimecodeApi;
 pub use apis::transport::Transport;
+pub use apis::queries::{FFIApi, FFIApiHandle, CountIssuesResult};
 pub use types::FFIToPointer;
 
 mod apis;

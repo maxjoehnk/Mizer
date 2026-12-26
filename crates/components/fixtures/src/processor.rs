@@ -22,22 +22,23 @@ impl Processor for FixtureProcessor {
     }
 
     #[tracing::instrument]
-    fn pre_process(&mut self, injector: &mut Injector, _: ClockFrame, _fps: f64) {
+    fn pre_process(&mut self, context: &mut dyn ProcessingContext) {
         profiling::scope!("FixtureProcessor::pre_process");
-        let fixture_manager = injector.inject::<FixtureManager>();
+        let fixture_manager = context.injector_mut().inject::<FixtureManager>();
         fixture_manager.default_fixtures();
     }
 
     #[tracing::instrument]
-    fn process(&mut self, injector: &mut Injector, _: ClockFrame) {
+    fn process(&mut self, context: &mut dyn ProcessingContext) {
         profiling::scope!("FixtureProcessor::process");
-        let fixture_manager = injector.inject::<FixtureManager>();
+        let fixture_manager = context.injector_mut().inject::<FixtureManager>();
         fixture_manager.execute_programmers();
     }
 
     #[tracing::instrument]
-    fn post_process(&mut self, injector: &mut Injector, _frame: ClockFrame) {
+    fn post_process(&mut self, context: &mut dyn ProcessingContext) {
         profiling::scope!("FixtureProcessor::post_process");
+        let injector = context.injector_mut();
         let fixture_manager = injector.inject::<FixtureManager>();
         let dmx_manager = injector.inject::<DmxConnectionManager>();
         fixture_manager.write_outputs(dmx_manager);

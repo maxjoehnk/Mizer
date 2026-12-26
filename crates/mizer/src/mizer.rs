@@ -27,6 +27,7 @@ pub struct Mizer {
     pub flags: Flags,
     pub runtime: DefaultRuntime,
     pub handlers: Handlers<Api>,
+    pub api: Api,
     pub project_path: Option<PathBuf>,
     pub media_server_api: MediaServer,
     pub session_events: MessageBus<SessionState>,

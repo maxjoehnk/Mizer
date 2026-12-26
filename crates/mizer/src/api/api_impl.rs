@@ -18,9 +18,11 @@ use mizer_protocol_dmx::DmxMonitorHandle;
 use mizer_protocol_midi::{MidiDeviceProfileRegistry, MidiEvent};
 use mizer_protocol_osc::OscMessage;
 use mizer_runtime::{DefaultRuntime, LayoutsView, NodeMetadataRef, NodePreviewRef, RuntimeAccess};
+use mizer_runtime::queries::{CountIssuesQuery, CountNodeIssuesQuery};
 use mizer_session::SessionState;
 use mizer_settings::{Preference, Settings, SettingsManager, UpdateSettingValue};
 use mizer_status_bus::StatusHandle;
+use mizer_ui::CountIssuesResult;
 
 #[derive(Clone)]
 pub struct Api {
@@ -319,6 +321,29 @@ impl RuntimeApi for Api {
     #[profiling::function]
     fn observe_node_settings(&self) -> Subscriber<HashMap<NodePath, Vec<NodeSetting>>> {
         self.access.node_settings_bus.subscribe()
+    }
+}
+
+#[cfg(feature = "ui")]
+impl mizer_ui::FFIApi for Api {
+    fn count_issues(&self) -> mizer_ui::CountIssuesResult {
+        let result = self.command_executor_api.execute_query(CountIssuesQuery).unwrap_or_default();
+
+        mizer_ui::CountIssuesResult {
+            infos: result.infos,
+            warnings: result.warnings,
+            errors: result.errors,
+        }
+    }
+
+    fn count_node_issues(&self, path: &str) -> CountIssuesResult {
+        let result = self.command_executor_api.execute_query(CountNodeIssuesQuery { node: path.into() }).unwrap_or_default();
+
+        mizer_ui::CountIssuesResult {
+            infos: result.infos,
+            warnings: result.warnings,
+            errors: result.errors,
+        }
     }
 }
 

@@ -46,6 +46,7 @@ members = [
     "crates/runtime/debug-ui/impl",
     "crates/runtime/debug-ui/egui",
     "crates/runtime/injector",
+    "crates/runtime/issues",
     "crates/runtime/layouts",
     "crates/runtime/layouts/commands",
     "crates/runtime/layouts/queries",

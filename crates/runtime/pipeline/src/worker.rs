@@ -119,6 +119,7 @@ pub struct PipelineWorker {
     previews: HashMap<NodePath, NodePreviewState>,
     node_metadata: Arc<NonEmptyPinboard<HashMap<NodePath, NodeRuntimeMetadata>>>,
     _node_metadata: HashMap<NodePath, NodeRuntimeMetadata>,
+    issues: HashMap<NodePath, Vec<Box<dyn RuntimeIssue>>>,
 }
 
 impl NodeStateAccess for PipelineWorker {
@@ -155,6 +156,7 @@ impl PipelineWorker {
             previews: Default::default(),
             node_metadata,
             _node_metadata: Default::default(),
+            issues: Default::default(),
         }
     }
 
@@ -209,6 +211,7 @@ impl PipelineWorker {
         self.receivers.remove(path);
         self.senders.remove(path);
         self.previews.remove(path);
+        self.issues.remove(path);
     }
 
     pub fn rename_node(&mut self, from: NodePath, to: NodePath) -> anyhow::Result<()> {
@@ -219,6 +222,7 @@ impl PipelineWorker {
         self.receivers.rename_key(&from, to.clone());
         self.senders.rename_key(&from, to.clone());
         self.previews.rename_key(&from, to.clone());
+        self.issues.rename_key(&from, to);
 
         Ok(())
     }
@@ -356,6 +360,9 @@ impl PipelineWorker {
         port_reader: &impl NodePortReader,
     ) {
         profiling::scope!("PipelineWorker::process");
+        for i in self.issues.values_mut() {
+            i.clear();
+        }
         self.check_node_receivers(&nodes, port_reader);
         self.process_nodes(&mut nodes, clock, context);
     }
@@ -475,6 +482,7 @@ impl PipelineWorker {
             senders: self.senders.get(path),
             node_metadata: RefCell::new(node_metadata.entry(path.clone()).or_default()),
             clock: RefCell::new(clock),
+            issues: RefCell::new(self.issues.entry(path.clone()).or_default()),
         };
         tracing::trace!("process_node {} with context {:?}", &path, &context);
         let state = self.states.get_mut(path);
@@ -519,6 +527,20 @@ impl PipelineWorker {
         } else {
             None
         }
+    }
+
+    pub fn get_node_issues(&self, path: &NodePath) -> &[Box<dyn RuntimeIssue>] {
+        const DEFAULT: [Box<dyn RuntimeIssue>;0] = [];
+
+        self.issues.get(path).map(|issues| issues.as_slice()).unwrap_or(&DEFAULT)
+    }
+
+    pub fn list_node_issues(&self) -> impl Iterator<Item = (&NodePath, &Box<dyn RuntimeIssue>)> {
+        self.issues.iter().flat_map(|(path, issues)| issues.iter().map(move |issue| (path, issue)))
+    }
+
+    pub fn list_issues(&self) -> impl Iterator<Item = &Box<dyn RuntimeIssue>> {
+        self.issues.values().flatten()
     }
 }
 

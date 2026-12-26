@@ -6410,6 +6410,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mizer-issues"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_derive",
+ "static_assertions",
+]
+
+[[package]]
 name = "mizer-laser-nodes"
 version = "0.1.0"
 dependencies = [
@@ -6619,6 +6628,7 @@ dependencies = [
  "mizer-clock",
  "mizer-debug-ui",
  "mizer-injector",
+ "mizer-issues",
  "mizer-ports",
  "mizer-util",
  "mizer-wgpu",
@@ -6899,6 +6909,7 @@ dependencies = [
  "mizer-clock",
  "mizer-debug-ui",
  "mizer-injector",
+ "mizer-issues",
  "test-case",
 ]
 

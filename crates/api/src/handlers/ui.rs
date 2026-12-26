@@ -7,6 +7,7 @@ use mizer_command_executor::{
 };
 use mizer_command_line::CommandLineContext;
 use mizer_fixtures::ui_handlers::*;
+use mizer_runtime::queries::ListIssuesQuery;
 use mizer_ui_api::dialog;
 use mizer_ui_api::table::TableHandler;
 use mizer_ui_api::UiApi;
@@ -154,6 +155,12 @@ impl<R: RuntimeApi + 'static> UiHandler<R> {
         mizer_command_line::try_execute(self, &command).await?;
 
         Ok(())
+    }
+
+    pub fn list_issues(&self) -> anyhow::Result<Vec<IssueDetails>> {
+        let details = self.runtime.execute_query(ListIssuesQuery)?;
+
+        Ok(details.into_iter().map(IssueDetails::from).collect())
     }
 }
 

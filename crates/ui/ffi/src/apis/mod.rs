@@ -10,6 +10,7 @@ pub mod sequencer;
 pub mod status;
 pub mod timecode;
 pub mod transport;
+pub mod queries;
 
 #[no_mangle]
 pub extern "C" fn drop_byte_array(array: Array<u8>) {

@@ -2,13 +2,13 @@ use crate::commands::StaticNodeDescriptor;
 use crate::context::CoordinatorRuntimeContext;
 use anyhow::Context;
 use indexmap::IndexMap;
-use mizer_clock::{BoxedClock, ClockFrame};
+use mizer_clock::{BoxedClock, Clock, ClockFrame};
 use mizer_debug_ui_impl::{Injector, NodeStateAccess};
 use mizer_node::{NodeDesigner, NodeLink, NodeMetadata, NodePath, NodePosition, NodeSetting, NodeType, PipelineNode, PortDirection, PortMetadata, ProcessingNode};
 use mizer_nodes::{ContainerNode, Node, NodeDowncast, NodeExt};
 use mizer_pipeline::{NodePortReader, NodePreviewRef, PipelineWorker, ProcessingNodeExt};
 use mizer_ports::PortId;
-use mizer_processing::{Processor, ProcessorPriorities};
+use mizer_processing::{ProcessingContext, Processor, ProcessorPriorities};
 use mizer_project_files::{Channel, Project};
 use pinboard::NonEmptyPinboard;
 use regex::Regex;
@@ -21,7 +21,7 @@ use std::sync::Arc;
 pub struct Pipeline {
     nodes: IndexMap<NodePath, NodeState>,
     links: Vec<NodeLink>,
-    worker: PipelineWorker,
+    pub(crate) worker: PipelineWorker,
 }
 
 pub struct NodeState {
@@ -482,6 +482,66 @@ impl Pipeline {
     }
 
     #[profiling::function]
+    fn pre_process(
+        &mut self,
+        injector: &mut Injector,
+        clock: &mut dyn Clock,
+        frame: ClockFrame,
+        fps: f64,
+    ) {
+        let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
+        let nodes = pipeline
+            .nodes
+            .iter()
+            .map(|(path, state)| (path, &state.node))
+            .collect::<Vec<_>>();
+        // TODO: use different trait here
+        let context = CoordinatorRuntimeContext {
+            injector,
+            fps,
+            master_clock: frame,
+        };
+        self.worker
+            .pre_process(nodes, &context, clock, &NodeStatePortReader(&self.nodes));
+    }
+
+    #[profiling::function]
+    fn process(&mut self, injector: &mut Injector, clock: &mut dyn Clock, frame: ClockFrame, fps: f64) {
+        let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
+        let nodes = pipeline
+            .nodes
+            .iter()
+            .map(|(path, state)| (path, &state.node))
+            .collect::<Vec<_>>();
+        // TODO: use different trait here
+        let context = CoordinatorRuntimeContext {
+            injector,
+            fps,
+            master_clock: frame,
+        };
+        self.worker
+            .process(nodes, &context, clock, &NodeStatePortReader(&self.nodes));
+    }
+
+    #[profiling::function]
+    fn post_process(&mut self, injector: &mut Injector, clock: &mut dyn Clock, frame: ClockFrame, fps: f64) {
+        let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
+        let nodes = pipeline
+            .nodes
+            .iter()
+            .map(|(path, state)| (path, &state.node))
+            .collect::<Vec<_>>();
+        // TODO: use different trait here
+        let context = CoordinatorRuntimeContext {
+            injector,
+            fps,
+            master_clock: frame,
+        };
+        self.worker
+            .post_process(nodes, &context, clock, &NodeStatePortReader(&self.nodes));
+    }
+
+    #[profiling::function]
     pub(crate) fn refresh_ports(&mut self, injector: &Injector) {
         for (_path, state) in self.nodes.iter_mut() {
             let _scope = format!("{:?}Node::list_ports", state.node.node_type());
@@ -645,8 +705,10 @@ impl Processor for RuntimeProcessor {
         }
     }
 
-    fn pre_process(&mut self, injector: &mut Injector, frame: ClockFrame, fps: f64) {
-        profiling::scope!("Pipeline::pre_process");
+    fn pre_process(&mut self, context: &mut dyn ProcessingContext) {
+        let frame = context.master_clock();
+        let fps = context.fps();
+        let injector = context.injector_mut();
         let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
         let (clock, injector) = injector.get_slice_mut::<BoxedClock>().unwrap();
         let nodes = pipeline
@@ -667,48 +729,24 @@ impl Processor for RuntimeProcessor {
         );
     }
 
-    fn process(&mut self, injector: &mut Injector, frame: ClockFrame) {
-        profiling::scope!("Pipeline::process");
+    fn process(&mut self, context: &mut dyn ProcessingContext) {
+        let frame = context.master_clock();
+        let fps = context.fps();
+        let injector = context.injector_mut();
         let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
         let (clock, injector) = injector.get_slice_mut::<BoxedClock>().unwrap();
-        let nodes = pipeline
-            .nodes
-            .iter()
-            .map(|(path, state)| (path, &state.node))
-            .collect::<Vec<_>>();
-        let context = CoordinatorRuntimeContext {
-            injector,
-            fps: 60.,
-            master_clock: frame,
-        };
-        pipeline.worker.process(
-            nodes,
-            &context,
-            clock.deref_mut(),
-            &NodeStatePortReader(&pipeline.nodes),
-        );
+
+        pipeline.process(injector, clock.deref_mut(), frame, fps);
     }
 
-    fn post_process(&mut self, injector: &mut Injector, frame: ClockFrame) {
-        profiling::scope!("Pipeline::post_process");
+    fn post_process(&mut self, context: &mut dyn ProcessingContext) {
+        let frame = context.master_clock();
+        let fps = context.fps();
+        let injector = context.injector_mut();
         let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
         let (clock, injector) = injector.get_slice_mut::<BoxedClock>().unwrap();
-        let nodes = pipeline
-            .nodes
-            .iter()
-            .map(|(path, state)| (path, &state.node))
-            .collect::<Vec<_>>();
-        let context = CoordinatorRuntimeContext {
-            injector,
-            fps: 60.,
-            master_clock: frame,
-        };
-        pipeline.worker.post_process(
-            nodes,
-            &context,
-            clock.deref_mut(),
-            &NodeStatePortReader(&pipeline.nodes),
-        );
+
+        pipeline.post_process(injector, clock.deref_mut(), frame, fps);
     }
 }
 

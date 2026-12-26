@@ -1,18 +1,19 @@
+use std::sync::Arc;
 use async_trait::async_trait;
-use nativeshell::codec::{MethodCall, MethodCallError, MethodCallReply, MethodCallResult, Value};
+use nativeshell::codec::{MethodCall, MethodCallError, MethodCallResult, Value};
 use nativeshell::shell::{
-    AsyncMethodCallHandler, Context, EngineHandle, MethodCallHandler, MethodChannel,
-    RegisteredAsyncMethodCallHandler,
+    AsyncMethodCallHandler, Context, EngineHandle, RegisteredAsyncMethodCallHandler
 };
 
 use mizer_api::handlers::UiHandler;
 use mizer_api::RuntimeApi;
-
-use crate::plugin::channels::{MessageExt, MethodReplyExt};
+use mizer_ui_ffi::{FFIApi, FFIApiHandle, FFIToPointer};
+use crate::plugin::channels::MessageExt;
 
 #[derive(Clone)]
 pub struct UiChannel<R> {
     handler: UiHandler<R>,
+    ffi_api_handle: Arc<FFIApiHandle>,
 }
 
 #[async_trait(?Send)]
@@ -39,6 +40,16 @@ impl<R: RuntimeApi + 'static> AsyncMethodCallHandler for UiChannel<R> {
                     "invalid-arguments",
                     "Invalid arguments",
                 )),
+            },
+            "ffiApiHandle" => Ok(Value::I64(Arc::to_pointer(&self.ffi_api_handle) as i64)),
+            "listIssues" => {
+                match self.handler.list_issues() {
+                    Ok(issues) => Ok(Value::List(issues.into_iter().map(|issue| issue.into_value()).collect())),
+                    Err(e) => Err(MethodCallError::from_code_message(
+                        &format!("{e:?}"),
+                        &format!("{e:?}"),
+                    )),
+                }
             },
             "showTable" => match call.args {
                 Value::String(name) => {
@@ -82,8 +93,8 @@ impl<R: RuntimeApi + 'static> AsyncMethodCallHandler for UiChannel<R> {
 }
 
 impl<R: RuntimeApi + 'static> UiChannel<R> {
-    pub fn new(handler: UiHandler<R>) -> Self {
-        Self { handler }
+    pub fn new<F: FFIApi + 'static>(handler: UiHandler<R>, ffi_api: F) -> Self {
+        Self { handler, ffi_api_handle: Arc::new(FFIApiHandle::new(ffi_api)) }
     }
 
     pub fn async_channel(self, context: Context) -> RegisteredAsyncMethodCallHandler<UiChannel<R>> {

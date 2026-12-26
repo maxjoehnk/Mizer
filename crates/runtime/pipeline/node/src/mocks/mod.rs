@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use crate::{ClockFrame, NodeContext, NodePath, PortId, PortMetadata, PreviewContext};
+use crate::{ClockFrame, NodeContext, NodePath, PortId, PortMetadata, PreviewContext, RuntimeIssue};
 use mizer_clock::{ClockState, Timecode};
 use mizer_injector::Inject;
 use mizer_ports::{Color, PortValue};
@@ -66,6 +66,9 @@ impl NodeContext for NodeContextMock {
 
     fn path(&self) -> &NodePath {
         &self.path
+    }
+
+    fn report_issue<I: RuntimeIssue>(&self, issue: I) {
     }
 
     fn write_port<P: Into<PortId>, V: PortValue + 'static>(&self, port: P, value: V) {

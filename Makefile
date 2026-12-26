@@ -19,7 +19,7 @@ build-headless:
 
 build:
 	cd crates/ui && make
-	cargo build -p mizer
+	cargo build -p mizer --features build-ffmpeg
 
 build-release:
 	cd crates/ui && make release

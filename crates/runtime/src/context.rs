@@ -1,12 +1,13 @@
 use std::fmt::{Debug, Formatter};
 
 use mizer_clock::ClockFrame;
+use mizer_node::{IssuesStorage, RuntimeIssue};
 use mizer_processing::{Injector, ProcessingContext};
 
 pub struct CoordinatorRuntimeContext<'a> {
     pub fps: f64,
     pub master_clock: ClockFrame,
-    pub injector: &'a Injector,
+    pub injector: &'a mut Injector,
 }
 
 impl<'a> Debug for CoordinatorRuntimeContext<'a> {
@@ -29,5 +30,14 @@ impl<'a> ProcessingContext for CoordinatorRuntimeContext<'a> {
 
     fn injector(&self) -> &Injector {
         self.injector
+    }
+
+    fn injector_mut(&mut self) -> &mut Injector {
+        self.injector
+    }
+
+    fn report_issue(&mut self, issue: Box<dyn RuntimeIssue>) {
+        let issues_storage = self.injector.get_mut::<IssuesStorage>().expect("Issues Storage is missing");
+        issues_storage.add_issue(issue);
     }
 }

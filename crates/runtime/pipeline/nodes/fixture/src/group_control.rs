@@ -8,6 +8,7 @@ use crate::contracts::FixtureController;
 use mizer_fixtures::manager::{FadeTimings, FixtureManager, FixtureValueSource};
 use mizer_fixtures::{FixtureId, FixturePriority, GroupId};
 use mizer_node::*;
+use crate::issues::MissingGroupIssue;
 
 const GROUP_SETTING: &str = "Group";
 const CONTROL_SETTING: &str = "Control";
@@ -182,9 +183,11 @@ impl ProcessingNode for GroupControlNode {
         };
 
         if self.group_id == GroupId::default() {
+            context.report_issue(MissingNodeConfigurationIssue);
             return Ok(());
         }
         if manager.get_group(self.group_id).is_none() {
+            context.report_issue(MissingGroupIssue(self.group_id));
             tracing::debug!("could not find group for id {}", self.group_id);
             return Ok(());
         };

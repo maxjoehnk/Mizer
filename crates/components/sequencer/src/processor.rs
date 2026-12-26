@@ -9,13 +9,13 @@ pub(crate) struct SequenceProcessor;
 
 impl Processor for SequenceProcessor {
     #[tracing::instrument]
-    fn process(&mut self, injector: &mut Injector, frame: ClockFrame) {
+    fn process(&mut self, context: &mut dyn ProcessingContext) {
         profiling::scope!("SequenceProcessor::process");
-        let sequencer = injector.get::<Sequencer>().unwrap();
-        let fixture_manager = injector
+        let sequencer = context.injector().get::<Sequencer>().unwrap();
+        let fixture_manager = context.injector()
             .get::<FixtureManager>()
             .expect("sequencer requires fixtures");
-        let effect_engine = injector.get::<EffectEngine>().unwrap();
-        sequencer.run_sequences(fixture_manager, effect_engine, frame);
+        let effect_engine = context.injector().get::<EffectEngine>().unwrap();
+        sequencer.run_sequences(fixture_manager, effect_engine, context.master_clock());
     }
 }

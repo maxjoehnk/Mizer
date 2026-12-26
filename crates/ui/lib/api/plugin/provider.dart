@@ -71,7 +71,7 @@ class PluginApiProvider extends StatelessWidget {
         RepositoryProvider<StatusApi>(create: (_) => StatusPluginApi(bindings)),
         RepositoryProvider<SurfacesApi>(create: (_) => SurfacesPluginApi()),
         RepositoryProvider<ConsoleApi>(create: (_) => ConsolePluginApi()),
-        RepositoryProvider<UiApi>(create: (_) => UiPluginApi()),
+        RepositoryProvider<UiApi>(create: (_) => UiPluginApi(bindings)),
       ],
     );
   }

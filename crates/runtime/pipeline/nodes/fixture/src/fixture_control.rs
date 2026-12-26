@@ -6,6 +6,7 @@ use mizer_fixtures::fixture::IFixtureMut;
 use mizer_fixtures::manager::FixtureManager;
 use mizer_fixtures::FixturePriority;
 use mizer_node::*;
+use crate::issues::MissingFixtureIssue;
 
 const FIXTURE_SETTING: &str = "Fixture";
 const CONTROL_SETTING: &str = "Control";
@@ -139,6 +140,7 @@ impl ProcessingNode for FixtureControlNode {
 
     fn process(&self, context: &impl NodeContext, _: &mut Self::State) -> anyhow::Result<()> {
         if self.fixture_id == 0 {
+            context.report_issue(MissingNodeConfigurationIssue);
             return Ok(());
         }
 
@@ -148,7 +150,7 @@ impl ProcessingNode for FixtureControlNode {
         };
 
         let Some(mut fixture) = manager.get_fixture_mut(self.fixture_id) else {
-            tracing::error!("could not find fixture for id {}", self.fixture_id);
+            context.report_issue(MissingFixtureIssue(self.fixture_id.into()));
             return Ok(());
         };
 

@@ -1,4 +1,4 @@
-use mizer_module::{ClockFrame, Inject, Injector, Processor, ProcessorPriorities};
+use mizer_module::{Inject, ProcessingContext, Processor, ProcessorPriorities};
 
 use crate::{WgpuContext, WgpuPipeline};
 
@@ -13,8 +13,9 @@ impl Processor for WgpuPipelineProcessor {
         }
     }
 
-    fn process(&mut self, injector: &mut Injector, _frame: ClockFrame) {
+    fn process(&mut self, context: &mut dyn ProcessingContext) {
         profiling::scope!("WgpuPipelineProcessor::process");
+        let injector = context.injector_mut();
         let pipeline = injector.get::<WgpuPipeline>().unwrap();
         let wgpu_context = injector.get::<WgpuContext>().unwrap();
 
@@ -22,9 +23,9 @@ impl Processor for WgpuPipelineProcessor {
         pipeline.map_buffers(wgpu_context);
     }
 
-    fn post_process(&mut self, injector: &mut Injector, _frame: ClockFrame) {
+    fn post_process(&mut self, context: &mut dyn ProcessingContext) {
         profiling::scope!("WgpuPipelineProcessor::post_process");
-        let pipeline = injector.inject::<WgpuPipeline>();
+        let pipeline = context.injector_mut().inject::<WgpuPipeline>();
 
         pipeline.cleanup();
     }

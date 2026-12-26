@@ -27,3 +27,23 @@ impl From<table::TableRow> for Row {
         }
     }
 }
+
+impl From<mizer_node::IssueLevel> for IssueLevel {
+    fn from(value: mizer_node::IssueLevel) -> Self {
+        match value {
+            mizer_node::IssueLevel::Info => Self::Info,
+            mizer_node::IssueLevel::Warn => Self::Warning,
+            mizer_node::IssueLevel::Error => Self::Error,
+        }
+    }
+}
+
+impl From<mizer_runtime::queries::IssueDetails> for IssueDetails {
+    fn from(value: mizer_runtime::queries::IssueDetails) -> Self {
+        Self {
+            level: IssueLevel::from(value.level) as i32,
+            message: value.message,
+            node_path: value.path.map(|p| p.to_string()),
+        }
+    }
+}

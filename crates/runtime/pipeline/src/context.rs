@@ -24,6 +24,7 @@ pub struct PipelineContext<'a> {
     pub(crate) preview: &'a NodePreviewState,
     pub(crate) clock: RefCell<&'a mut dyn Clock>,
     pub(crate) node_metadata: RefCell<&'a mut NodeRuntimeMetadata>,
+    pub(crate) issues: RefCell<&'a mut Vec<Box<dyn RuntimeIssue>>>,
 }
 
 impl<'a> Debug for PipelineContext<'a> {
@@ -137,6 +138,10 @@ impl<'a> NodeContext for PipelineContext<'a> {
 
     fn path(&self) -> &NodePath {
         self.node_path
+    }
+
+    fn report_issue<I: RuntimeIssue + 'static>(&self, issue: I) {
+        self.issues.borrow_mut().push(Box::new(issue));
     }
 
     fn write_port<P: Into<PortId>, V: PortValue + 'static>(&self, port: P, value: V) {

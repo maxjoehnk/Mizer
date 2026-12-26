@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use nativeshell::shell::ContextRef;
 use nativeshell::{
     codec::Value,
@@ -7,6 +8,8 @@ use nativeshell::{
 use mizer_api::handlers::Handlers;
 use mizer_api::RuntimeApi;
 use mizer_util::AsyncRuntime;
+
+pub use mizer_ui_ffi::{FFIApi, CountIssuesResult};
 
 use crate::plugin::channels::*;
 
@@ -20,8 +23,9 @@ pub fn init() -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn run<R: RuntimeApi + 'static, AR: AsyncRuntime + 'static, LH: LifecycleHandler + 'static>(
+pub fn run<R: RuntimeApi + 'static, F: FFIApi + 'static, AR: AsyncRuntime + 'static, LH: LifecycleHandler + 'static>(
     handlers: Handlers<R>,
+    ffi_api: F,
     async_runtime: AR,
     lifecycle_handler: LH,
 ) -> anyhow::Result<()> {
@@ -104,7 +108,7 @@ pub fn run<R: RuntimeApi + 'static, AR: AsyncRuntime + 'static, LH: LifecycleHan
     let _ui_dialog_events =
         UiDialogChannel::new(handlers.ui.clone(), async_runtime, context.weak())
             .event_channel(context.weak());
-    let _ui = UiChannel::new(handlers.ui).async_channel(context.weak());
+    let _ui = UiChannel::new(handlers.ui, ffi_api).async_channel(context.weak());
 
     context
         .window_manager

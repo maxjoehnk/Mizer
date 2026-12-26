@@ -1,5 +1,4 @@
 use std::marker::PhantomData;
-
 pub use mizer_clock::ClockFrame;
 pub use mizer_clock::ClockState;
 pub use mizer_injector::Inject;
@@ -8,6 +7,7 @@ pub use mizer_ports::{PortId, PortValue};
 use mizer_wgpu::TextureView;
 
 use crate::{NodePath, PortMetadata, PreviewContext};
+use mizer_issues::RuntimeIssue;
 
 pub const SINGLE_HIGH: f64 = 1.0;
 pub const SINGLE_LOW: f64 = 0.0;
@@ -22,6 +22,8 @@ pub trait NodeContext: PreviewContext + Sized + Inject {
     fn fps(&self) -> f64;
 
     fn path(&self) -> &NodePath;
+
+    fn report_issue<I: RuntimeIssue + 'static>(&self, issue: I);
 
     fn write_port<P: Into<PortId>, V: PortValue + 'static>(&self, port: P, value: V);
     fn clear_port<P: Into<PortId>, V: PortValue + 'static>(&self, port: P);

@@ -23,3 +23,16 @@ message Row {
   repeated string cells = 2;
   repeated Row children = 3;
 }
+
+message IssueDetails {
+  IssueLevel level = 1;
+  string message = 2;
+  optional string node_path = 3;
+}
+
+enum IssueLevel {
+  NONE = 0;
+  INFO = 1;
+  WARNING = 2;
+  ERROR = 3;
+}

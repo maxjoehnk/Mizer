@@ -3,6 +3,7 @@ use std::fmt::Debug;
 pub use mizer_clock::ClockFrame;
 pub use mizer_debug_ui::{DebugUi, DebugUiDrawHandle, DebugUiPane, NodeStateAccess};
 pub use mizer_injector::{Inject, Injector};
+use mizer_issues::RuntimeIssue;
 
 #[derive(Default, Debug, Clone, Copy)]
 pub struct ProcessorPriorities {
@@ -16,9 +17,9 @@ pub trait Processor {
         ProcessorPriorities::default()
     }
 
-    fn pre_process(&mut self, _injector: &mut Injector, _frame: ClockFrame, _fps: f64) {}
-    fn process(&mut self, _injector: &mut Injector, _frame: ClockFrame) {}
-    fn post_process(&mut self, _injector: &mut Injector, _frame: ClockFrame) {}
+    fn pre_process(&mut self, context: &mut dyn ProcessingContext) {}
+    fn process(&mut self, context: &mut dyn ProcessingContext) {}
+    fn post_process(&mut self, context: &mut dyn ProcessingContext) {}
 }
 
 impl<T: Processor + 'static> From<T> for Box<dyn Processor>
@@ -34,4 +35,6 @@ pub trait ProcessingContext: Debug {
     fn fps(&self) -> f64;
     fn master_clock(&self) -> ClockFrame;
     fn injector(&self) -> &Injector;
+    fn injector_mut(&mut self) -> &mut Injector;
+    fn report_issue(&mut self, issue: Box<dyn RuntimeIssue>);
 }

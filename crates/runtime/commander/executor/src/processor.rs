@@ -20,8 +20,8 @@ impl CommandProcessor {
 
 impl Processor for CommandProcessor {
     #[tracing::instrument]
-    fn pre_process(&mut self, injector: &mut Injector, _: ClockFrame, _fps: f64) {
-        let (executor, injector) = injector.get_slice_mut::<CommandExecutor>().expect("Missing CommandExecutor in injector");
+    fn pre_process(&mut self, context: &mut dyn ProcessingContext) {
+        let (executor, injector) = context.injector_mut().get_slice_mut::<CommandExecutor>().expect("Missing CommandExecutor in injector");
         if let Err(err) = self.worker.process_callbacks(executor, injector) {
             tracing::error!("Error processing commands {:?}", err);
         }

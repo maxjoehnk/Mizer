@@ -24,6 +24,7 @@ use mizer_status_bus::StatusBus;
 
 use crate::api::RuntimeAccess;
 use crate::{LayoutsView, NodeMetadataRef, Pipeline};
+use crate::context::CoordinatorRuntimeContext;
 
 const DEFAULT_FPS: f64 = 60.0;
 
@@ -337,29 +338,36 @@ impl Runtime for CoordinatorRuntime {
             tracing::error!("Could not send clock snapshot {:?}", err);
         }
         self.clock_snapshot.set(snapshot);
-        tracing::trace!("pre_process");
-        for processor in self
-            .processors
-            .iter_mut()
-            .sorted_by_key(|processor| processor.priorities().pre_process)
         {
-            processor.pre_process(&mut self.injector, frame, fps);
-        }
-        tracing::trace!("process");
-        for processor in self
-            .processors
-            .iter_mut()
-            .sorted_by_key(|processor| processor.priorities().process)
-        {
-            processor.process(&mut self.injector, frame);
-        }
-        tracing::trace!("post_process");
-        for processor in self
-            .processors
-            .iter_mut()
-            .sorted_by_key(|processor| processor.priorities().post_process)
-        {
-            processor.post_process(&mut self.injector, frame);
+            let mut context = CoordinatorRuntimeContext {
+                injector: &mut self.injector,
+                fps,
+                master_clock: frame,
+            };
+            tracing::trace!("pre_process");
+            for processor in self
+                .processors
+                .iter_mut()
+                .sorted_by_key(|processor| processor.priorities().pre_process)
+            {
+                processor.pre_process(&mut context);
+            }
+            tracing::trace!("process");
+            for processor in self
+                .processors
+                .iter_mut()
+                .sorted_by_key(|processor| processor.priorities().process)
+            {
+                processor.process(&mut context);
+            }
+            tracing::trace!("post_process");
+            for processor in self
+                .processors
+                .iter_mut()
+                .sorted_by_key(|processor| processor.priorities().post_process)
+            {
+                processor.post_process(&mut context);
+            }
         }
         let paths = self.read_node_settings.get_ref();
         self.read_node_settings(&paths);

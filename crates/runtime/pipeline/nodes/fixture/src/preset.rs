@@ -5,6 +5,7 @@ use mizer_node::edge::Edge;
 use mizer_node::*;
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
+use crate::issues::MissingPresetIssue;
 
 const CALL_PORT: &str = "Call";
 const COLOR_OUTPUT: &str = "Color";
@@ -132,6 +133,8 @@ impl ProcessingNode for PresetNode {
                             let color = Color::rgb(red, green, blue);
                             context.write_port(COLOR_OUTPUT, color);
                         }
+                    }else {
+                        context.report_issue(MissingPresetIssue(self.id));
                     }
                 }
                 PresetId::Intensity(id) => {
@@ -139,6 +142,8 @@ impl ProcessingNode for PresetNode {
                         if let PresetValue::Universal(value) = preset.value {
                             context.write_port(VALUE_OUTPUT, value);
                         }
+                    }else {
+                        context.report_issue(MissingPresetIssue(self.id));
                     }
                 }
                 PresetId::Shutter(id) => {
@@ -146,6 +151,8 @@ impl ProcessingNode for PresetNode {
                         if let PresetValue::Universal(value) = preset.value {
                             context.write_port(VALUE_OUTPUT, value);
                         }
+                    }else {
+                        context.report_issue(MissingPresetIssue(self.id));
                     }
                 }
                 _ => {}

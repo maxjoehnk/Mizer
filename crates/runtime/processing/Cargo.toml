@@ -8,6 +8,7 @@ edition = "2021"
 mizer-clock = { path = "../clock" }
 mizer-injector = { path = "../injector" }
 mizer-debug-ui = { path = "../debug-ui" }
+mizer-issues = { path = "../issues" }
 
 [dev-dependencies]
 test-case = "3.3"

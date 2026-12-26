@@ -69,6 +69,9 @@ query_impl! {
     GetNodeQuery,
     ListLinksQuery,
     ListAvailableNodesQuery,
+    CountIssuesQuery,
+    CountNodeIssuesQuery,
+    ListIssuesQuery,
 }
 
 impl QueryImpl {

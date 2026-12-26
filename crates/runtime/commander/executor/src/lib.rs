@@ -4,7 +4,7 @@ use mizer_processing::Injector;
 use parking_lot::RwLock;
 use std::any::{type_name, TypeId};
 use std::sync::Arc;
-
+use std::time::Duration;
 pub use crate::executor::CommandExecutor;
 pub use crate::history::CommandHistory;
 use crate::in_main_loop_executor::{InMainLoopExecutionWorker, InMainLoopExecutor};
@@ -83,7 +83,7 @@ impl ICommandExecutor for CommandExecutorApi {
     where
         T::Result: Send + Sync,
     {
-        let _stopwatch = mizer_util::stopwatch!("Executed query from api {query:?}");
+        let _stopwatch = mizer_util::stopwatch!("Executed query from api {query:?}", Duration::from_millis(16));
         let requires_main_loop = query.requires_main_loop();
         let query = query.into();
         let result = if requires_main_loop {

@@ -7175,6 +7175,7 @@ dependencies = [
  "mizer-debug-ui-impl",
  "mizer-docs",
  "mizer-fixtures",
+ "mizer-issues",
  "mizer-layouts",
  "mizer-message-bus",
  "mizer-module",

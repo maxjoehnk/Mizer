@@ -9,6 +9,7 @@ pub(crate) struct ExecutionEngine {
     last_id: usize,
     sub_graphs: IndexMap<SubGraphId, SubGraph>,
     node_graphs: IndexMap<NodePath, SubGraphId>,
+    unsorted_edges: HashMap<SubGraphId, usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialOrd, PartialEq, Ord, Eq, Hash)]
@@ -21,6 +22,7 @@ struct SubGraph {
     links: IndexSet<NodeLink>,
     outgoing_edges: HashMap<NodePath, HashMap<PortId, IndexSet<NodeLink>>>,
     incoming_links: HashMap<NodePath, IndexSet<NodeLink>>,
+    unsorted_edges: usize,
 }
 
 impl SubGraph {
@@ -84,6 +86,7 @@ impl SubGraph {
             tracing::warn!("Graph has edges that were not placed, indicating cycles: {}", edges.len());
         }
         self.nodes = sorted_nodes;
+        self.unsorted_edges = edges.len();
     }
 
     /// Remove the given link from the graph, returning a new subgraph in case this frees any nodes
@@ -250,6 +253,7 @@ impl ExecutionEngine {
             graph.links.insert(link);
 
             graph.sort();
+            self.unsorted_edges.insert(source, graph.unsorted_edges);
         }
 
         self.clear_empty_graphs();
@@ -292,6 +296,7 @@ impl ExecutionEngine {
 
         if let Some(new_graph) = graph.remove_link(link) {
             let id = self.next_id();
+            self.unsorted_edges.insert(id, new_graph.unsorted_edges);
             for node in &new_graph.nodes {
                 self.node_graphs.insert(node.clone(), id);
             }
@@ -310,6 +315,10 @@ impl ExecutionEngine {
         for id in to_remove {
             self.sub_graphs.shift_remove(&id);
         }
+    }
+
+    pub fn unsorted_edges(&self) -> usize {
+        self.unsorted_edges.values().sum()
     }
 }
 

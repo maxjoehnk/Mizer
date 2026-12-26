@@ -17,6 +17,9 @@ macro_rules! stopwatch {
     ($fmt: expr) => {
         mizer_util::Stopwatch::start()
     };
+    ($fmt: expr, $deadline: expr) => {
+        mizer_util::Stopwatch::start()
+    };
 }
 
 #[cfg(debug_assertions)]

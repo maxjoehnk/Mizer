@@ -9,7 +9,7 @@ pub(crate) struct ExecutionEngine {
     last_id: usize,
     sub_graphs: IndexMap<SubGraphId, SubGraph>,
     node_graphs: IndexMap<NodePath, SubGraphId>,
-    unsorted_edges: HashMap<SubGraphId, usize>,
+    unsorted_nodes: HashMap<SubGraphId, usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialOrd, PartialEq, Ord, Eq, Hash)]
@@ -22,7 +22,7 @@ struct SubGraph {
     links: IndexSet<NodeLink>,
     outgoing_edges: HashMap<NodePath, HashMap<PortId, IndexSet<NodeLink>>>,
     incoming_links: HashMap<NodePath, IndexSet<NodeLink>>,
-    unsorted_edges: usize,
+    unsorted_nodes: usize,
 }
 
 impl SubGraph {
@@ -83,10 +83,14 @@ impl SubGraph {
         }
 
         if !edges.is_empty() {
-            tracing::warn!("Graph has edges that were not placed, indicating cycles: {}", edges.len());
+            self.unsorted_nodes = self.nodes.len() - sorted_nodes.len();
+            tracing::warn!("Graph has edges that were not placed, indicating cycles: {}/{} nodes affected", self.unsorted_nodes, self.nodes.len());
+            let cyclic_nodes = self.nodes.iter().filter(|node| !sorted_nodes.contains(*node)).collect::<Vec<_>>();
+            for node in cyclic_nodes {
+                sorted_nodes.insert(node.clone());
+            }
         }
         self.nodes = sorted_nodes;
-        self.unsorted_edges = edges.len();
     }
 
     /// Remove the given link from the graph, returning a new subgraph in case this frees any nodes
@@ -253,7 +257,7 @@ impl ExecutionEngine {
             graph.links.insert(link);
 
             graph.sort();
-            self.unsorted_edges.insert(source, graph.unsorted_edges);
+            self.unsorted_nodes.insert(source, graph.unsorted_nodes);
         }
 
         self.clear_empty_graphs();
@@ -296,7 +300,7 @@ impl ExecutionEngine {
 
         if let Some(new_graph) = graph.remove_link(link) {
             let id = self.next_id();
-            self.unsorted_edges.insert(id, new_graph.unsorted_edges);
+            self.unsorted_nodes.insert(id, new_graph.unsorted_nodes);
             for node in &new_graph.nodes {
                 self.node_graphs.insert(node.clone(), id);
             }
@@ -317,8 +321,8 @@ impl ExecutionEngine {
         }
     }
 
-    pub fn unsorted_edges(&self) -> usize {
-        self.unsorted_edges.values().sum()
+    pub fn unsorted_nodes(&self) -> usize {
+        self.unsorted_nodes.values().sum()
     }
 }
 
@@ -554,6 +558,35 @@ mod tests {
         let paths = engine.sub_graphs[0].walk_nodes(&middle);
 
         assert_iter_eq!(paths, [&middle, &right, &left]);
+    }
+
+    #[test]
+    fn unsorted_nodes_should_return_count_of_unsorted_nodes_for_cyclic_graphs() {
+        let mut engine = ExecutionEngine::default();
+        let node_1 = NodePath::from("/node-1");
+        let node_2 = NodePath::from("/node-2");
+        add_nodes(&mut engine, [&node_1, &node_2]);
+        link_node(&mut engine, &node_1, &node_2);
+        link_node(&mut engine, &node_2, &node_1);
+
+        let result = engine.unsorted_nodes();
+
+        assert_eq!(result, 2);
+    }
+
+    #[test]
+    fn get_execution_order_should_return_all_nodes_when_circular_graphs() {
+        let mut engine = ExecutionEngine::default();
+        let node_1 = NodePath::from("/node-1");
+        let node_2 = NodePath::from("/node-2");
+        add_nodes(&mut engine, [&node_1, &node_2]);
+        link_node(&mut engine, &node_1, &node_2);
+        link_node(&mut engine, &node_2, &node_1);
+
+        let nodes = engine.get_execution_order().collect::<Vec<_>>();
+
+        assert_contains!(nodes, &&node_1);
+        assert_contains!(nodes, &&node_2);
     }
 
     fn add_nodes<'a>(engine: &mut ExecutionEngine, nodes: impl IntoIterator<Item = &'a NodePath>) {

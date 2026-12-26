@@ -718,7 +718,7 @@ impl Processor for RuntimeProcessor {
         let (clock, injector) = injector.get_slice_mut::<BoxedClock>().unwrap();
 
         pipeline.post_process(injector, clock.deref_mut(), frame, fps);
-        if pipeline.execution_engine.unsorted_edges() > 0 {
+        if pipeline.execution_engine.unsorted_nodes() > 0 {
             context.report_issue(Box::new(CyclicDependencyIssue));
         }
     }

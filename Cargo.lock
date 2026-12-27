@@ -7857,7 +7857,7 @@ dependencies = [
 [[package]]
 name = "ndi"
 version = "0.1.2"
-source = "git+https://github.com/maxjoehnk/ndi-rs.git?rev=66274f54#66274f54899cce3626aff60a0fb8e56781c9566a"
+source = "git+https://github.com/maxjoehnk/ndi-rs.git?rev=80f94067#80f94067baabc82e6177cca8c1c2fe2f896d8b28"
 
 [[package]]
 name = "ndk"

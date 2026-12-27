@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'dart:math';
+
+import 'package:flutter/material.dart';
 
 class LevelDisplay extends StatelessWidget {
   final Color? color;
@@ -37,12 +38,12 @@ class _LevelPainter extends CustomPainter {
       if (value >= 0.6) {
         foreground = Paint()
           ..color = Colors.yellow;
-        double yellowHeight = size.height * min(value, 0.3);
+        double yellowHeight = size.height * min(value - 0.6, 0.3);
         canvas.drawRect(Rect.fromLTWH(0, size.height - greenHeight - yellowHeight, size.width, yellowHeight), foreground);
         if (value >= 0.9) {
           foreground = Paint()
             ..color = Colors.red;
-          double redHeight = size.height * min(value, 0.1);
+          double redHeight = size.height * min(value - 0.9, 0.1);
           canvas.drawRect(Rect.fromLTWH(0, size.height - greenHeight - yellowHeight - redHeight, size.width, redHeight), foreground);
         }
       }

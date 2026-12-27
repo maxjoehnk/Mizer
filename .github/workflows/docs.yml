@@ -30,7 +30,8 @@ jobs:
       - name: Install asciidoctor pdf
         run: |
           sudo apt update
-          sudo apt install -y ruby-asciidoctor-pdf
+          sudo apt install -y ruby
+          gem install asciidoctor-pdf
       - name: Compile docs
         working-directory: docs
         run: |

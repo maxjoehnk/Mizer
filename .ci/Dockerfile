@@ -1,4 +1,4 @@
-FROM rust:1.85 as build
+FROM rust:1.100 as build
 
 ARG FLUTTER_VERSION=3.13.2-stable
 
@@ -49,6 +49,7 @@ RUN apt-get update && \
       libvpx-dev \
       libmp3lame-dev \
       libopus-dev \
+      libpipewire-0.3-dev \
       yasm && \
     rm -rf /var/lib/apt/lists/*
 

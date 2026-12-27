@@ -1,4 +1,4 @@
-FROM rust:1.92 as base
+FROM rust:1.100 as base
 
 RUN apt-get update && \
     apt-get upgrade -y && \
@@ -97,7 +97,8 @@ RUN apt-get update && \
       libdvdnav-dev \
       libdvdread-dev \
       libvpl-dev \
-      libsvtav1enc-dev
+      libsvtav1enc-dev \
+      libpipewire-0.3-dev
 
 FROM base as build
 

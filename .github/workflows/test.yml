@@ -109,6 +109,7 @@ jobs:
             libvorbis-dev \
             libwavpack-dev \
             libzimg-dev \
+            libpipewire-0.3-dev \
             yasm
       - name: Install cbindgen
         run: cargo install --force cbindgen

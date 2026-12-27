@@ -5,7 +5,7 @@ use anyhow::Context;
 use indexmap::IndexMap;
 use mizer_clock::{BoxedClock, Clock, ClockFrame};
 use mizer_debug_ui_impl::{Injector, NodeStateAccess};
-use mizer_node::{NodeDesigner, NodeLink, NodeMetadata, NodePath, NodePosition, NodeSetting, NodeType, PipelineNode, PortDirection, PortMetadata, ProcessingNode, RuntimeIssue, IssueLevel};
+use mizer_node::{IssueLevel, NodeDesigner, NodeLink, NodeMetadata, NodePath, NodePosition, NodeSetting, NodeType, PipelineNode, PortDirection, PortMetadata, ProcessingNode};
 use mizer_nodes::{ContainerNode, Node, NodeDowncast, NodeExt};
 use mizer_pipeline::{NodePortReader, NodePreviewRef, PipelineWorker, ProcessingNodeExt};
 use mizer_ports::PortId;
@@ -805,6 +805,7 @@ impl Pipeline {
     }
 
     pub fn clear(&mut self) {
+        self.execution_engine = ExecutionEngine::default();
         self.nodes.clear();
         self.links.clear();
         self.worker = PipelineWorker::new(Arc::new(NonEmptyPinboard::new(Default::default())));

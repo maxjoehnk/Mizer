@@ -10,6 +10,7 @@ const STOP_INPUT: &str = "Stop";
 
 const ACTIVE_OUTPUT: &str = "Active";
 const FINISHED_OUTPUT: &str = "Finished";
+const PROGRESS_OUTPUT: &str = "Progress";
 const CLOCK_OUTPUT: &str = "Clock";
 
 const SECONDS_SETTING: &str = "Seconds";
@@ -72,6 +73,7 @@ impl PipelineNode for CountdownNode {
             input_port!(STOP_INPUT, PortType::Single),
             output_port!(ACTIVE_OUTPUT, PortType::Single),
             output_port!(FINISHED_OUTPUT, PortType::Single),
+            output_port!(PROGRESS_OUTPUT, PortType::Single),
             output_port!(CLOCK_OUTPUT, PortType::Clock),
         ]
     }
@@ -95,6 +97,8 @@ impl ProcessingNode for CountdownNode {
         if let Some(start) = state {
             let elapsed = start.elapsed();
             let duration = self.duration();
+            let progress = elapsed.as_secs_f64() / duration.as_secs_f64();
+            context.write_port(PROGRESS_OUTPUT, progress);
             let timecode = get_timecode(elapsed, duration, context.fps());
             context
                 .write_port::<_, port_types::CLOCK>(CLOCK_OUTPUT, duration.saturating_sub(elapsed));

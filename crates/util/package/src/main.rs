@@ -116,6 +116,7 @@ fn main() -> anyhow::Result<()> {
 #[cfg(target_os = "macos")]
 fn generate_icns(source_dir: &Path, artifact_dir: &Path) -> anyhow::Result<()> {
     use icns::*;
+    use std::fs::File;
 
     let mut icns = IconFamily::new();
     let path = source_dir.join("assets/logo@512.png");

@@ -1,10 +1,11 @@
 use crate::commands::StaticNodeDescriptor;
 use crate::context::CoordinatorRuntimeContext;
+use crate::execution_engine::ExecutionEngine;
 use anyhow::Context;
 use indexmap::IndexMap;
 use mizer_clock::{BoxedClock, Clock, ClockFrame};
 use mizer_debug_ui_impl::{Injector, NodeStateAccess};
-use mizer_node::{NodeDesigner, NodeLink, NodeMetadata, NodePath, NodePosition, NodeSetting, NodeType, PipelineNode, PortDirection, PortMetadata, ProcessingNode};
+use mizer_node::{IssueLevel, NodeDesigner, NodeLink, NodeMetadata, NodePath, NodePosition, NodeSetting, NodeType, PipelineNode, PortDirection, PortMetadata, ProcessingNode};
 use mizer_nodes::{ContainerNode, Node, NodeDowncast, NodeExt};
 use mizer_pipeline::{NodePortReader, NodePreviewRef, PipelineWorker, ProcessingNodeExt};
 use mizer_ports::PortId;
@@ -12,7 +13,6 @@ use mizer_processing::{ProcessingContext, Processor, ProcessorPriorities};
 use mizer_project_files::{Channel, Project};
 use pinboard::NonEmptyPinboard;
 use regex::Regex;
-use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::io::Write;
 use std::ops::DerefMut;
@@ -22,6 +22,7 @@ pub struct Pipeline {
     nodes: IndexMap<NodePath, NodeState>,
     links: Vec<NodeLink>,
     pub(crate) worker: PipelineWorker,
+    execution_engine: ExecutionEngine,
 }
 
 pub struct NodeState {
@@ -38,13 +39,20 @@ impl NodeState {
     }
 }
 
+impl Default for Pipeline {
+    fn default() -> Self {
+        Self {
+            nodes: IndexMap::default(),
+            links: Vec::default(),
+            worker: PipelineWorker::new(Arc::new(NonEmptyPinboard::new(Default::default()))),
+            execution_engine: ExecutionEngine::default(),
+        }
+    }
+}
+
 impl Pipeline {
     pub fn new() -> Self {
-        Self {
-            nodes: IndexMap::new(),
-            links: Vec::new(),
-            worker: PipelineWorker::new(Arc::new(NonEmptyPinboard::new(Default::default()))),
-        }
+        Self::default()
     }
 
     pub fn add_node(
@@ -92,9 +100,8 @@ impl Pipeline {
             container.nodes.push(path.clone());
         }
 
-        self.nodes.insert(path, state);
-
-        self.reorder_nodes();
+        self.nodes.insert(path.clone(), state);
+        self.execution_engine.add_node(path);
 
         Ok(descriptor)
     }
@@ -114,7 +121,11 @@ impl Pipeline {
         registration.handle_dyn(node)
     }
 
-    pub(crate) fn duplicate_node(&mut self, path: &NodePath, parent: Option<&NodePath>) -> anyhow::Result<NodePath> {
+    pub(crate) fn duplicate_node(
+        &mut self,
+        path: &NodePath,
+        parent: Option<&NodePath>,
+    ) -> anyhow::Result<NodePath> {
         let state = self
             .nodes
             .get(path)
@@ -141,7 +152,7 @@ impl Pipeline {
         };
 
         self.nodes.insert(new_path.clone(), new_node);
-        self.reorder_nodes();
+        self.execution_engine.add_node(new_path.clone());
 
         Ok(new_path)
     }
@@ -160,13 +171,18 @@ impl Pipeline {
                 link.target = to.clone();
             }
         }
-        self.worker.rename_node(from.clone(), to)?;
-        self.reorder_nodes();
+        self.worker.rename_node(from.clone(), to.clone())?;
+        self.execution_engine.rename_node(from, to)?;
 
         Ok(())
     }
 
-    fn new_node_path(&self, node_type: NodeType, parent: Option<&NodePath>, old_path: Option<&NodePath>) -> NodePath {
+    fn new_node_path(
+        &self,
+        node_type: NodeType,
+        parent: Option<&NodePath>,
+        old_path: Option<&NodePath>,
+    ) -> NodePath {
         if let Some((old_path, parent)) = old_path.zip(parent) {
             if !old_path.starts_with(parent) {
                 if let Some(without_parent) = old_path.split("/").last() {
@@ -181,7 +197,7 @@ impl Pipeline {
 
         if let Some(parent) = parent {
             parent.join(&node_name)
-        }else {
+        } else {
             node_name
         }
     }
@@ -190,6 +206,7 @@ impl Pipeline {
         let node = self.nodes.shift_remove(path)?;
         let links = self.remove_links_if(|link| link.source == *path || link.target == *path);
         self.worker.remove_node(path, &links);
+        self.execution_engine.remove_node(path);
 
         Some((node, links))
     }
@@ -200,8 +217,8 @@ impl Pipeline {
             NodeDowncast::downcast(&state.node),
             &state.ports,
         );
-        self.nodes.insert(path, state);
-        self.reorder_nodes();
+        self.nodes.insert(path.clone(), state);
+        self.execution_engine.add_node(path);
     }
 
     pub(crate) fn list_links(&self) -> impl Iterator<Item = &NodeLink> {
@@ -238,8 +255,8 @@ impl Pipeline {
         self.links = remaining_links;
         for link in &removed_links {
             self.worker.disconnect_port(link);
+            self.execution_engine.remove_link(link);
         }
-        self.reorder_nodes();
 
         removed_links
     }
@@ -258,8 +275,8 @@ impl Pipeline {
         link.port_type = source_port.port_type;
         self.worker
             .connect_nodes(link.clone(), source_port, target_port)?;
+        self.execution_engine.link_node(link.clone())?;
         self.links.push(link);
-        self.reorder_nodes();
 
         Ok(())
     }
@@ -489,11 +506,10 @@ impl Pipeline {
         frame: ClockFrame,
         fps: f64,
     ) {
-        let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
-        let nodes = pipeline
-            .nodes
-            .iter()
-            .map(|(path, state)| (path, &state.node))
+        let nodes = self
+            .execution_engine
+            .get_execution_order()
+            .flat_map(|path| self.nodes.get(path).map(|state| (path, &state.node)))
             .collect::<Vec<_>>();
         // TODO: use different trait here
         let context = CoordinatorRuntimeContext {
@@ -507,11 +523,10 @@ impl Pipeline {
 
     #[profiling::function]
     fn process(&mut self, injector: &mut Injector, clock: &mut dyn Clock, frame: ClockFrame, fps: f64) {
-        let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
-        let nodes = pipeline
-            .nodes
-            .iter()
-            .map(|(path, state)| (path, &state.node))
+        let nodes = self
+            .execution_engine
+            .get_execution_order()
+            .flat_map(|path| self.nodes.get(path).map(|state| (path, &state.node)))
             .collect::<Vec<_>>();
         // TODO: use different trait here
         let context = CoordinatorRuntimeContext {
@@ -525,11 +540,10 @@ impl Pipeline {
 
     #[profiling::function]
     fn post_process(&mut self, injector: &mut Injector, clock: &mut dyn Clock, frame: ClockFrame, fps: f64) {
-        let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
-        let nodes = pipeline
-            .nodes
-            .iter()
-            .map(|(path, state)| (path, &state.node))
+        let nodes = self
+            .execution_engine
+            .get_execution_order()
+            .flat_map(|path| self.nodes.get(path).map(|state| (path, &state.node)))
             .collect::<Vec<_>>();
         // TODO: use different trait here
         let context = CoordinatorRuntimeContext {
@@ -612,36 +626,6 @@ impl Pipeline {
         self.worker.get_preview_ref(path)
     }
 
-    fn reorder_nodes(&mut self) {
-        profiling::scope!("PipelineAccess::reorder_nodes");
-        let dependencies = self.list_links().cloned().fold(
-            HashMap::<NodePath, Vec<NodePath>>::default(),
-            |mut map, link| {
-                map.entry(link.target).or_default().push(link.source);
-                map
-            },
-        );
-        // Because two nodes don't have to relate to each other just using sort_by doesn't work for our use case
-        self.nodes.sort_by(|left, _, right, _| {
-            let deps = dependencies.get(left).zip(dependencies.get(right));
-            if let Some((left_deps, right_deps)) = deps {
-                if left_deps.contains(right) {
-                    Ordering::Less
-                } else if right_deps.contains(left) {
-                    Ordering::Greater
-                } else {
-                    left.cmp(right)
-                }
-            } else {
-                left.cmp(right)
-            }
-        });
-        tracing::debug!(
-            "Reordered nodes: {:?}",
-            self.nodes.keys().collect::<Vec<_>>()
-        );
-    }
-
     pub fn write_port(&mut self, path: NodePath, port: PortId, value: f64) {
         self.worker.write_port(path, port, value);
     }
@@ -651,7 +635,8 @@ impl Pipeline {
     }
 
     pub fn get_positions(&self, paths: &[NodePath]) -> Vec<NodePosition> {
-        paths.iter()
+        paths
+            .iter()
             .filter_map(|path| self.nodes.get(path).map(|state| state.designer.position))
             .collect()
     }
@@ -711,22 +696,8 @@ impl Processor for RuntimeProcessor {
         let injector = context.injector_mut();
         let (pipeline, injector) = injector.get_slice_mut::<Pipeline>().unwrap();
         let (clock, injector) = injector.get_slice_mut::<BoxedClock>().unwrap();
-        let nodes = pipeline
-            .nodes
-            .iter()
-            .map(|(path, state)| (path, &state.node))
-            .collect::<Vec<_>>();
-        let context = CoordinatorRuntimeContext {
-            injector,
-            fps,
-            master_clock: frame,
-        };
-        pipeline.worker.pre_process(
-            nodes,
-            &context,
-            clock.deref_mut(),
-            &NodeStatePortReader(&pipeline.nodes),
-        );
+
+        pipeline.pre_process(injector, clock.deref_mut(), frame, fps);
     }
 
     fn process(&mut self, context: &mut dyn ProcessingContext) {
@@ -747,8 +718,13 @@ impl Processor for RuntimeProcessor {
         let (clock, injector) = injector.get_slice_mut::<BoxedClock>().unwrap();
 
         pipeline.post_process(injector, clock.deref_mut(), frame, fps);
+        if pipeline.execution_engine.unsorted_nodes() > 0 {
+            context.report_issue(Box::new(CyclicDependencyIssue));
+        }
     }
 }
+
+mizer_issues::issue!(CyclicDependencyIssue, IssueLevel::Warn, "Cyclic dependencies in the node graph");
 
 impl Pipeline {
     pub fn new_project(&mut self, injector: &Injector) {
@@ -829,6 +805,7 @@ impl Pipeline {
     }
 
     pub fn clear(&mut self) {
+        self.execution_engine = ExecutionEngine::default();
         self.nodes.clear();
         self.links.clear();
         self.worker = PipelineWorker::new(Arc::new(NonEmptyPinboard::new(Default::default())));
@@ -846,7 +823,20 @@ impl<'a> NodePortReader for NodeStatePortReader<'a> {
 #[cfg(test)]
 mod tests {
     use crate::Pipeline;
-    use mizer_node::{NodePath, NodeType};
+    use itertools::Itertools;
+    use mizer_node::{
+        ConfigurableNode, NodeContext, NodeDetails, NodeLink, NodePath, NodeSetting, NodeType,
+        PipelineNode, PortMetadata, ProcessingNode,
+    };
+    use mizer_ports::{PortId, PortType};
+    use mizer_processing::Injector;
+    use std::sync::{Arc, Mutex};
+    use std::time::Instant;
+
+    use assertables::*;
+    use mizer_clock::{ClockFrame, SystemClock};
+    use mizer_nodes::FaderNode;
+    use proptest::prelude::*;
 
     #[test_case::test_case(NodeType::Oscillator, "/oscillator-0")]
     #[test_case::test_case(NodeType::Fader, "/fader-0")]
@@ -859,20 +849,313 @@ mod tests {
     }
 
     #[test]
-    fn new_node_in_container_should_add_prefix() {
+    fn new_node_path_in_container_should_add_prefix() {
         let pipeline = Pipeline::new();
 
-        let path = pipeline.new_node_path(NodeType::Oscillator, Some(&NodePath::from("/container")), None);
+        let path = pipeline.new_node_path(
+            NodeType::Oscillator,
+            Some(&NodePath::from("/container")),
+            None,
+        );
 
         assert_eq!(path, NodePath::from("/container/oscillator-0"));
     }
 
     #[test]
-    fn new_node_in_new_container_should_keep_own_name() {
+    fn new_node_path_in_new_container_should_keep_own_name() {
         let pipeline = Pipeline::new();
 
-        let path = pipeline.new_node_path(NodeType::Oscillator, Some(&NodePath::from("/container-1")), Some(&NodePath::from("/container-0/sine-wave")));
+        let path = pipeline.new_node_path(
+            NodeType::Oscillator,
+            Some(&NodePath::from("/container-1")),
+            Some(&NodePath::from("/container-0/sine-wave")),
+        );
 
         assert_eq!(path, NodePath::from("/container-1/sine-wave"));
+    }
+
+    // This was a bug with the old reorder_nodes implementation not having a total sort order.
+    // This test reproduced it with a count of 24
+    proptest! {
+        #[test]
+        fn add_link_should_not_panic_with_non_linear_naming_of_connected_nodes(count in 2..100) {
+            let count = count as usize;
+            let injector = Injector::new();
+            let mut pipeline = Pipeline::new();
+            let paths = (0..count)
+                .map(|_| {
+                    pipeline.add_node(&injector, NodeType::Fader, Default::default(), Default::default(), Default::default()).unwrap().path
+                })
+                .collect::<Vec<_>>();
+
+            for window in paths.windows(2) {
+                pipeline.add_link(NodeLink {
+                    source: window[0].clone(),
+                    source_port: "Output".into(),
+                    target: window[1].clone(),
+                    target_port: "Input".into(),
+                    port_type: PortType::Single,
+                    local: true
+                })
+                    .unwrap();
+            }
+
+            assert_eq!(pipeline.list_links().count(), count - 1);
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn process_should_run_unconnected_nodes_in_insertion_order(count in 1..100) {
+            let mut context = TestExecutionContext::default();
+            let nodes = (0..count).map(|_| context.add_node()).collect::<Vec<_>>();
+
+            context.process();
+
+            let order = context.get_order();
+            assert_iter_eq!(order, nodes);
+        }
+    }
+
+    #[test]
+    fn process_should_run_source_before_target() {
+        let mut context = TestExecutionContext::default();
+        let target = context.add_node();
+        let source = context.add_node();
+        context.add_link(&source, &target);
+
+        context.process();
+
+        let order = context.get_order();
+        assert_iter_eq!(order, vec![source, target]);
+    }
+
+    #[test]
+    fn process_should_not_reorder_non_linked_nodes() {
+        let mut context = TestExecutionContext::default();
+        let a = context.add_node();
+        let b = context.add_node();
+        let c = context.add_node();
+        let d = context.add_node();
+        context.add_link(&d, &a);
+
+        context.process();
+
+        let order = context.get_order();
+        assert_iter_eq!(order, vec![b, c, d, a]);
+    }
+
+    #[test]
+    fn process_should_move_later_connected_nodes_before_non_linked_nodes() {
+        let mut context = TestExecutionContext::default();
+        let a = context.add_node();
+        let b = context.add_node();
+        let c = context.add_node();
+        let d = context.add_node();
+        context.add_link(&b, &a);
+
+        context.process();
+
+        let order = context.get_order();
+        assert_iter_eq!(order, vec![b, a, c, d]);
+    }
+
+    proptest! {
+        #[test]
+        fn process_should_run_multiple_nodes_in_link_order(count in 2..50) {
+            let mut context = TestExecutionContext::default();
+            let nodes = (0..count)
+                .map(|_| context.add_node())
+                .collect::<Vec<_>>();
+            for window in nodes.windows(2) {
+                context.add_link(&window[0], &window[1]);
+            }
+
+            context.process();
+
+            let order = context.get_order();
+            assert_iter_eq!(order, nodes);
+        }
+
+        #[test]
+        fn process_should_run_multiple_reversed_nodes_in_link_order(count in 2..50) {
+            let mut context = TestExecutionContext::default();
+            let nodes = (0..count)
+                .map(|_| context.add_node())
+                .collect::<Vec<_>>();
+            for window in nodes.windows(2) {
+                context.add_link(&window[1], &window[0]);
+            }
+
+            context.process();
+
+            let mut order = context.get_order();
+            order.reverse();
+            assert_iter_eq!(order, nodes);
+        }
+    }
+
+    #[test]
+    fn process_should_run_diamond_graph_source_first_and_sink_last() {
+        let mut context = TestExecutionContext::default();
+        let sink = context.add_node();
+        let left = context.add_node();
+        let right = context.add_node();
+        let source = context.add_node();
+        context.add_link(&source, &left);
+        context.add_link(&source, &right);
+        context.add_link(&left, &sink);
+        context.add_link(&right, &sink);
+
+        context.process();
+
+        let order = context.get_order();
+        assert_iter_eq!(order, vec![source, left, right, sink]);
+    }
+
+    #[test]
+    fn add_link_should_not_move_target_node_before_source_when_they_are_already_linked_transitive()
+    {
+        let mut context = TestExecutionContext::default();
+        let c = context.add_node();
+        let b = context.add_node();
+        let a = context.add_node();
+        context.add_link(&a, &b);
+        context.add_link(&b, &c);
+
+        context.add_link(&a, &c);
+
+        context.process();
+        let order = context.get_order();
+        assert_iter_eq!(order, vec![a, b, c]);
+    }
+
+    proptest! {
+        #[test]
+        fn process_should_run_two_graphs_in_correct_order_after_they_where_linked(size_a in 2..100, size_b in 2..100) {
+            let mut context = TestExecutionContext::default();
+            let graph_b = (0..size_a).map(|_| context.add_node()).collect::<Vec<_>>();
+            let graph_a = (0..size_b).map(|_| context.add_node()).collect::<Vec<_>>();
+            for graph in [&graph_a, &graph_b] {
+                for window in graph.windows(2) {
+                    context.add_link(&window[0], &window[1]);
+                }
+            }
+            context.add_link(graph_a.last().unwrap(), &graph_b[0]);
+
+            context.process();
+
+            let order = context.get_order();
+            assert_iter_eq!(order, [graph_a, graph_b].concat());
+        }
+    }
+
+    #[derive(Default)]
+    struct TestExecutionContext {
+        injector: Injector,
+        clock: SystemClock,
+        pipeline: Pipeline,
+    }
+
+    impl TestExecutionContext {
+        fn add_node(&mut self) -> NodePath {
+            let descriptor = self
+                .pipeline
+                .add_node(
+                    &self.injector,
+                    NodeType::Fader,
+                    Default::default(),
+                    Default::default(),
+                    Default::default(),
+                )
+                .unwrap();
+            let node = MockFaderNode::default();
+            self.pipeline.nodes[&descriptor.path].node = Box::new(node);
+
+            descriptor.path
+        }
+
+        fn add_link(&mut self, from: &NodePath, to: &NodePath) {
+            self.pipeline
+                .add_link(NodeLink {
+                    source: from.clone(),
+                    source_port: "Output".into(),
+                    target: to.clone(),
+                    target_port: "Input".into(),
+                    port_type: PortType::Single,
+                    local: true,
+                })
+                .unwrap();
+        }
+
+        fn process(&mut self) {
+            self.pipeline
+                .process(&mut self.injector, &mut self.clock, ClockFrame::default(), 60.);
+        }
+
+        fn get_order(self) -> Vec<NodePath> {
+            self.pipeline
+                .nodes
+                .into_iter()
+                .map(|(path, state)| (path, state.node.downcast::<MockFaderNode>().unwrap()))
+                .filter_map(|(path, node)| {
+                    let node = *node;
+                    let processing_time = Arc::into_inner(node.processing_time)?;
+                    let processing_time = processing_time.into_inner().unwrap()?;
+
+                    Some((path, processing_time))
+                })
+                .sorted_by_key(|(_, time)| *time)
+                .map(|(path, _)| path)
+                .collect()
+        }
+    }
+
+    #[derive(Default, Debug, Clone)]
+    struct MockFaderNode {
+        processing_time: Arc<Mutex<Option<Instant>>>,
+        _fader_node: FaderNode,
+    }
+
+    impl PipelineNode for MockFaderNode {
+        fn details(&self) -> NodeDetails {
+            PipelineNode::details(&self._fader_node)
+        }
+
+        fn display_name(&self, injector: &Injector) -> String {
+            self._fader_node.display_name(injector)
+        }
+
+        fn list_ports(&self, injector: &Injector) -> Vec<(PortId, PortMetadata)> {
+            self._fader_node.list_ports(injector)
+        }
+
+        fn node_type(&self) -> NodeType {
+            self._fader_node.node_type()
+        }
+    }
+
+    impl ConfigurableNode for MockFaderNode {
+        fn settings(&self, injector: &Injector) -> Vec<NodeSetting> {
+            self._fader_node.settings(injector)
+        }
+    }
+
+    impl ProcessingNode for MockFaderNode {
+        type State = Option<f64>;
+
+        fn process(
+            &self,
+            context: &impl NodeContext,
+            state: &mut Self::State,
+        ) -> anyhow::Result<()> {
+            self.processing_time.lock().unwrap().replace(Instant::now());
+
+            Ok(())
+        }
+
+        fn create_state(&self) -> Self::State {
+            Default::default()
+        }
     }
 }

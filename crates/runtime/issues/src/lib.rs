@@ -29,6 +29,7 @@ pub enum IssueLevel {
     Error,
 }
 
+#[macro_export]
 macro_rules! issue {
     ($name:ident, $level:expr, $msg:literal) => {
         pub struct $name;

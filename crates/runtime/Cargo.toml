@@ -25,6 +25,7 @@ mizer-layouts = { path = "layouts" }
 mizer-plan = { path = "../components/plan" }
 mizer-commander = { path = "commander" }
 mizer-message-bus = { path = "../util/bus" }
+mizer-issues = { path = "./issues" }
 mizer-util = { path = "../util" }
 mizer-docs = { path = "../../docs" }
 mizer-status-bus = { path = "status" }
@@ -41,3 +42,5 @@ regex = "1.12"
 insta = "1.38"
 test-case = "3.3"
 mizer-util = { path = "../util", features = ["test"] }
+assertables = "10"
+proptest = "1.12"

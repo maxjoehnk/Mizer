@@ -1,9 +1,9 @@
 use indexmap::IndexMap;
 
 use mizer_fixtures::definition::{
-    AxisGroup, ChannelResolution, ColorGroupBuilder, FixtureChannelDefinition,
+    AxisGroup, ChannelResolution, ColorGroupBuilder, ColorWheelGroup, FixtureChannelDefinition,
     FixtureControlChannel, FixtureControls, FixtureDefinition, FixtureMode, GenericControl,
-    SubFixtureControlChannel, SubFixtureDefinition,
+    GoboGroup, SubFixtureControlChannel, SubFixtureDefinition,
 };
 
 use crate::definition::{MizerFixtureControl, MizerFixtureDefinition, MizerFixtureResolution};
@@ -70,6 +70,18 @@ pub fn map_fixture_definition(definition: MizerFixtureDefinition) -> FixtureDefi
                         }
                         MizerFixtureControl::ColorAmber => {
                             fixture_color_builder.amber(FixtureControlChannel::Channel(ch))
+                        }
+                        MizerFixtureControl::ColorWheel => {
+                            fixture_controls.color_wheel = Some(ColorWheelGroup {
+                                channel: FixtureControlChannel::Channel(ch),
+                                colors: Vec::default(),
+                            })
+                        }
+                        MizerFixtureControl::Gobo => {
+                            fixture_controls.gobo = Some(GoboGroup {
+                                channel: FixtureControlChannel::Channel(ch),
+                                gobos: Vec::default(),
+                            })
                         }
                         MizerFixtureControl::Pan => {
                             fixture_controls.pan = Some(AxisGroup {
@@ -154,6 +166,18 @@ pub fn map_fixture_definition(definition: MizerFixtureDefinition) -> FixtureDefi
                                 }
                                 MizerFixtureControl::ColorAmber => {
                                     color_builder.amber(SubFixtureControlChannel::Channel(ch))
+                                }
+                                MizerFixtureControl::ColorWheel => {
+                                    controls.color_wheel = Some(ColorWheelGroup {
+                                        channel: SubFixtureControlChannel::Channel(ch),
+                                        colors: Vec::default(),
+                                    })
+                                }
+                                MizerFixtureControl::Gobo => {
+                                    controls.gobo = Some(GoboGroup {
+                                        channel: SubFixtureControlChannel::Channel(ch),
+                                        gobos: Vec::default(),
+                                    })
                                 }
                                 MizerFixtureControl::Pan => {
                                     controls.pan = Some(AxisGroup {

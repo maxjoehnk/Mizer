@@ -67,8 +67,10 @@ pub enum MizerFixtureControl {
     ColorBlue,
     ColorAmber,
     ColorWhite,
+    ColorWheel,
     Generic,
     Pan,
     Tilt,
     Zoom,
+    Gobo,
 }

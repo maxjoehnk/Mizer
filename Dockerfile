@@ -1,4 +1,4 @@
-FROM rust:1.100 as base
+FROM rust:1.101 as base
 
 RUN apt-get update && \
     apt-get upgrade -y && \

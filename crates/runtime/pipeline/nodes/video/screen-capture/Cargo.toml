@@ -3,6 +3,7 @@ name = "mizer-screen-capture-nodes"
 version = "0.1.0"
 authors = ["Max Jöhnk <maxjoehnk@gmail.com>"]
 edition = "2021"
+rust-version = "1.101"
 
 [dependencies]
 anyhow = "1"
@@ -14,7 +15,7 @@ num_enum = "0.7"
 mizer-wgpu = { path = "../../../../wgpu" }
 image = "0.25"
 profiling = "1"
-xcap = "0.9"
+xcap = "0.11"
 display-info = "0.5"
 mizer-video-nodes = { path = ".." }
 ringbuffer = "0.15"

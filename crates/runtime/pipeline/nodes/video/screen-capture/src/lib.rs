@@ -1,14 +1,11 @@
-use std::borrow::Cow;
-
 use anyhow::{anyhow, Context};
 use display_info::DisplayInfo;
-use ringbuffer::{AllocRingBuffer, RingBuffer};
 use serde::{Deserialize, Serialize};
+use std::sync::SyncView;
 use xcap::Monitor;
 
 use mizer_node::*;
 use mizer_video_nodes::background_thread_decoder::*;
-use mizer_wgpu::wgpu::TextureFormat;
 use mizer_wgpu::{
     TextureHandle, TextureProvider, TextureRegistry, TextureSourceStage, WgpuContext, WgpuPipeline,
 };
@@ -172,7 +169,7 @@ impl ScreenCaptureState {
         screen: Monitor,
     ) -> anyhow::Result<Self> {
         let mut decode_handle = BackgroundDecoderThread::spawn()?;
-        let metadata = decode_handle.decode(screen.clone())?;
+        let metadata = decode_handle.decode(SyncView::new(screen.clone()))?;
         let mut texture = BackgroundDecoderTexture::new(metadata);
         let pipeline = TextureSourceStage::new(context, &mut texture)
             .context("Creating texture source stage")?;
@@ -193,7 +190,7 @@ impl ScreenCaptureState {
 
     fn change_screen(&mut self, screen: Monitor) -> anyhow::Result<()> {
         self.screen = screen.clone();
-        let metadata = self.decode_handle.decode(screen)?;
+        let metadata = self.decode_handle.decode(SyncView::new(screen))?;
         self.texture = BackgroundDecoderTexture::new(metadata);
 
         Ok(())
@@ -210,12 +207,12 @@ struct CaptureArea {
 
 // TODO: use new video recorder functionality
 struct ScreenCaptureDecoder {
-    screen: Monitor,
+    screen: SyncView<Monitor>,
     area: Option<CaptureArea>,
 }
 
 impl VideoDecoder for ScreenCaptureDecoder {
-    type CreateDecoder = Monitor;
+    type CreateDecoder = SyncView<Monitor>;
     type Commands = ();
 
     fn new(args: Self::CreateDecoder) -> anyhow::Result<Self>
@@ -239,7 +236,7 @@ impl VideoDecoder for ScreenCaptureDecoder {
             //     .capture_area(area.x, area.y, area.width, area.height)?
             anyhow::bail!("Capture area not implemented")
         } else {
-            self.screen.capture_image()?
+            self.screen.as_ref().capture_image()?
         };
         let data = image.into_flat_samples().samples;
 
@@ -248,8 +245,8 @@ impl VideoDecoder for ScreenCaptureDecoder {
 
     fn metadata(&self) -> anyhow::Result<VideoMetadata> {
         Ok(VideoMetadata {
-            width: self.screen.width()?,
-            height: self.screen.height()?,
+            width: self.screen.as_ref().width()?,
+            height: self.screen.as_ref().height()?,
             fps: 60.,
             frames: 0,
         })

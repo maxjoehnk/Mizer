@@ -404,6 +404,9 @@ impl<TChannel> FixtureControls<TChannel> {
         if self.color_wheel.is_some() {
             controls.push((FixtureControl::ColorWheel, FixtureControlType::Fader));
         }
+        if self.gobo.is_some() {
+            controls.push((FixtureControl::Gobo, FixtureControlType::Fader));
+        }
         for channel in &self.generic {
             controls.push((
                 FixtureControl::Generic(channel.label.clone()),

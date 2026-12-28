@@ -5,6 +5,7 @@ mod connections;
 pub mod module;
 mod output;
 mod subscription;
+mod processor;
 
 pub use connections::*;
 pub use output::OscOutput;

@@ -7039,9 +7039,11 @@ name = "mizer-protocol-osc"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "dashmap",
  "flume",
  "futures",
  "mizer-commander",
+ "mizer-issues",
  "mizer-message-bus",
  "mizer-module",
  "rosc",

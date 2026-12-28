@@ -1,5 +1,6 @@
 use crate::output::OscOutput;
 use crate::subscription::OscSubscription;
+use dashmap::DashSet;
 use flume::{Receiver, Sender};
 use futures::future::Either;
 use futures::{future, FutureExt};
@@ -10,6 +11,7 @@ use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 use std::future::Future;
 use std::net::{Ipv4Addr, SocketAddrV4};
+use std::sync::Arc;
 use tokio::net::UdpSocket;
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +57,7 @@ impl Display for OscProtocol {
 #[derive(Default)]
 pub struct OscConnectionManager {
     connections: HashMap<String, OscConnection>,
+    pub(crate) broken_connections: Arc<DashSet<String>>,
 }
 
 impl OscConnectionManager {
@@ -69,9 +72,17 @@ impl OscConnectionManager {
         address: OscAddress,
     ) -> anyhow::Result<()> {
         let (connection, background_client) = OscConnection::new(name, address)?;
-        self.connections.insert(id, connection);
-        tokio::spawn(async {
-            let client = background_client.await.unwrap();
+        self.connections.insert(id.clone(), connection);
+        let broken_connections = Arc::clone(&self.broken_connections);
+        tokio::spawn(async move {
+            let client = match background_client.await {
+                Ok(client) => client,
+                Err(err) => {
+                    broken_connections.insert(id);
+                    tracing::error!("Unable to open osc client: {err:?}");
+                    return;
+                }
+            };
             client.run().await;
         });
 
@@ -83,6 +94,7 @@ impl OscConnectionManager {
     }
 
     pub fn delete_connection(&mut self, id: &str) -> Option<(String, OscAddress)> {
+            self.broken_connections.remove(id);
         self.connections
             .remove(id)
             .map(|connection| (connection.name.clone(), connection.address))
@@ -106,6 +118,7 @@ impl OscConnectionManager {
 
     pub fn clear(&mut self) {
         self.connections.clear();
+        self.broken_connections.clear();
     }
 
     pub fn get_output(&self, id: &str) -> Option<OscOutput> {
@@ -211,6 +224,7 @@ struct OscBackgroundClient {
 }
 
 impl OscBackgroundClient {
+    // TODO: report broken socket
     async fn run(mut self) {
         let mut buffer = [0u8; rosc::decoder::MTU];
         loop {
@@ -247,6 +261,7 @@ impl OscBackgroundClient {
         }
     }
 
+    // TODO: report broken socket
     async fn handle_command(
         &mut self,
         command: Result<OscClientCommand, flume::RecvError>,

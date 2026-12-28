@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_material_design_icons/flutter_material_design_icons.dart';
 import 'package:mizer/api/contracts/nodes.dart';
 import 'package:mizer/api/plugin/ffi/layout.dart';
 import 'package:mizer/api/plugin/ffi/sequencer.dart';
@@ -88,15 +89,15 @@ class _LayoutControlViewState extends State<LayoutControlView> {
     var supportsMapping = supportsMidiMapping || supportsHotkeyBinding;
 
     return ContextMenu(
+      grid: true,
       menu: Menu(items: [
-        MenuItem(label: "Rename".i18n, action: () => _renameControl(context)),
-        MenuItem(label: "Edit".i18n, action: () => _editControl(context)),
-        MenuItem(label: "Move".i18n, action: () => widget.onMove()),
-        MenuItem(label: "Resize".i18n, action: () => widget.onResize()),
-        MenuItem(label: "Delete".i18n, action: () => _deleteControl(context)),
+        MenuItem(label: "Rename".i18n, icon: MdiIcons.rename, action: () => _renameControl(context)),
+        MenuItem(label: "Edit".i18n, icon: MdiIcons.pencil, action: () => _editControl(context)),
+        MenuItem(label: "Move".i18n, icon: MdiIcons.cursorMove, action: () => widget.onMove()),
+        MenuItem(label: "Resize".i18n, icon: MdiIcons.resize, action: () => widget.onResize()),
+        MenuItem(label: "Delete".i18n, icon: MdiIcons.delete, action: () => _deleteControl(context)),
         if (widget.control.hasSequencer())
           MenuItem(label: "Behavior".i18n, action: () => _editSequencerBehavior(context)),
-        if (supportsMapping) MenuDivider(),
         if (supportsMapping)
           SubMenu(title: "Mappings".i18n, children: [
             if (supportsMidiMapping) MenuItem(label: "Add MIDI Mapping".i18n, action: () => _addMappingForControl(context)),

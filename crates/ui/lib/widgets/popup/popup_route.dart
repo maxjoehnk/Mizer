@@ -4,9 +4,11 @@ const double screenSaveArea = 300;
 
 class MizerPopupRoute extends PopupRoute {
   final Offset position;
+  final Size? size;
   final Widget? child;
+  final bool center;
 
-  MizerPopupRoute({required this.position, this.child});
+  MizerPopupRoute({required this.position, this.child, this.center = false, this.size});
 
   @override
   Color? get barrierColor => null;
@@ -25,13 +27,18 @@ class MizerPopupRoute extends PopupRoute {
     double? top = position.dy;
     double? right;
     double? bottom;
-    if (MediaQuery.of(context).size.height - screenSaveArea < position.dy) {
-      bottom = MediaQuery.of(context).size.height - position.dy;
-      top = null;
-    }
-    if (MediaQuery.of(context).size.width - screenSaveArea < position.dx) {
-      right = MediaQuery.of(context).size.width - position.dx;
-      left = null;
+    if (center && size != null) {
+      left -= size!.width / 2;
+      top -= size!.height / 2;
+    }else {
+      if (MediaQuery.of(context).size.height - screenSaveArea < position.dy) {
+        bottom = MediaQuery.of(context).size.height - position.dy;
+        top = null;
+      }
+      if (MediaQuery.of(context).size.width - screenSaveArea < position.dx) {
+        right = MediaQuery.of(context).size.width - position.dx;
+        left = null;
+      }
     }
 
     return Stack(children: [

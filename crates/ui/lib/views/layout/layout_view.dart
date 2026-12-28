@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_material_design_icons/flutter_material_design_icons.dart';
 import 'package:mizer/api/contracts/layouts.dart';
 import 'package:mizer/api/contracts/sequencer.dart';
 import 'package:mizer/api/plugin/ffi/layout.dart';
@@ -96,12 +97,15 @@ class LayoutView extends StatelessWidget {
                       menu: Menu(items: [
                         MenuItem(
                             label: "Rename".i18n,
+                            icon: MdiIcons.rename,
                             action: () => _onRename(context, layout, layoutsBloc)),
                         MenuItem(
                             label: "Duplicate".i18n,
+                            icon: MdiIcons.contentDuplicate,
                             action: () => _onDuplicate(context, layout, layoutsBloc)),
                         MenuItem(
                             label: "Delete".i18n,
+                            icon: MdiIcons.delete,
                             action: () => _onDelete(context, layout, layoutsBloc)),
                       ]),
                       child: tabs.TabHeader(layout.id, selected: active, onSelect: setActive)),

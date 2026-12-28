@@ -99,14 +99,13 @@ class BaseNodeState extends State<BaseNode> {
       key: _repaintKey,
       child: ContextMenu(
         menu: Menu(items: [
-          MenuItem(label: "Hide", action: () => _onHideNode(context)),
-          MenuItem(label: "Disconnect Ports", action: () => _onDisconnectPorts(context)),
+          MenuItem(label: "Disconnect Ports", icon: MdiIcons.pipeDisconnected, action: () => _onDisconnectPorts(context)),
           if (widget.nodeModel.node.canRename)
-            MenuItem(label: "Rename", action: () => _onRenameNode(context)),
+            MenuItem(label: "Rename", icon: MdiIcons.rename, action: () => _onRenameNode(context)),
           if (widget.nodeModel.node.canDuplicate)
-            MenuItem(label: "Duplicate", action: () => _onDuplicateNode(context)),
+            MenuItem(label: "Duplicate", icon: MdiIcons.contentDuplicate, action: () => _onDuplicateNode(context)),
           if (widget.nodeModel.node.canDelete)
-            MenuItem(label: "Delete", action: () => _onDeleteNode(context)),
+            MenuItem(label: "Delete", icon: MdiIcons.delete, action: () => _onDeleteNode(context)),
         ]),
         child: Container(
           margin: _screenshotMode ? EdgeInsets.all(8.0) : EdgeInsets.zero,

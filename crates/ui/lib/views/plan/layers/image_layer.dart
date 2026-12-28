@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart' hide ResizeImage;
 import 'package:flutter/services.dart';
+import 'package:flutter_material_design_icons/flutter_material_design_icons.dart';
 import 'package:mizer/platform/contracts/menu.dart';
 import 'package:mizer/protos/plans.pb.dart';
 import 'package:mizer/state/plans_bloc.dart';
@@ -147,6 +148,7 @@ class _PlanImageEditorState extends State<PlanImageEditor> {
               items: [
                 MenuItem(
                   label: "Delete",
+                  icon: MdiIcons.delete,
                   action: () {
                     var bloc = context.read<PlansBloc>();
                     bloc.add(DeleteImage(imageId: widget.image.planImage.id));

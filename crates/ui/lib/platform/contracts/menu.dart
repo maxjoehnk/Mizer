@@ -13,8 +13,9 @@ class MenuItem extends MenuBaseItem {
   final bool? disabled;
   final Function()? action;
   final LogicalKeySet? shortcut;
+  final IconData? icon;
 
-  MenuItem({ required this.label, this.disabled, this.action, this.shortcut });
+  MenuItem({ required this.label, this.disabled, this.action, this.shortcut, this.icon });
 }
 
 class SubMenu extends MenuBaseItem {

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mizer/platform/platform.dart';
 import 'package:mizer/widgets/popup/popup_route.dart';
 
-import 'grid_menu.dart';
+import 'circle_menu.dart';
 import 'list_menu.dart';
 
 class ContextMenu extends StatelessWidget {
@@ -21,8 +21,8 @@ class ContextMenu extends StatelessWidget {
           ? MizerPopupRoute(
               position: details.globalPosition,
               center: true,
-              size: Size.square(gridContextMenuSize * 3 + 2),
-              child: GridContextMenuPopup(menu: menu))
+              size: Size.square(circleContextMenuSize * 3 + 2),
+              child: CircleContextMenuPopup(menu: menu))
           : MizerPopupRoute(
               position: details.globalPosition, child: ListContextMenuPopup(menu: menu))),
       child: child,

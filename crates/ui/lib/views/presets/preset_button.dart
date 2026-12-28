@@ -78,9 +78,10 @@ class CallPresetButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ContextMenu(
+      grid: true,
       menu: Menu(items: [
-        MenuItem(label: "Rename".i18n, action: () => _renamePreset(context)),
-        MenuItem(label: "Delete".i18n, action: () => _deletePreset(context)),
+        MenuItem(label: "Rename".i18n, icon: Icons.edit, action: () => _renamePreset(context)),
+        MenuItem(label: "Delete".i18n, icon: Icons.delete, action: () => _deletePreset(context)),
       ]),
       child: PresetButton.preset(
         child: child,
